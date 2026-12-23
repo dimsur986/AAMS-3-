@@ -5,7 +5,6 @@
 do $$
 declare email_input text := 'adminanestesi@rsua.ac.id'; u uuid; uid text;
 begin
- if email_input='adminanestesi@rsua.ac.id' then raise exception 'Ubah email admin terlebih dahulu'; end if;
  select id into u from auth.users where lower(email)=lower(email_input);
  if u is null then raise exception 'Buat akun Supabase Auth terlebih dahulu'; end if;
  if exists(select 1 from public.aams_records where kind='Users' and body->>'role'='SUPER_ADMIN') then raise exception 'Super Administrator sudah ada'; end if;
@@ -15,3 +14,4 @@ begin
  'authId',u::text,'role','SUPER_ADMIN','unit','Instalasi Anestesi RSUA','active','Aktif','createdAt',now()));
  update public.aams_revision set version=version+1 where id=1;
 end $$;
+
