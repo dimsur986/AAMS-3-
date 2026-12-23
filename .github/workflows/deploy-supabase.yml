@@ -57,7 +57,7 @@ jobs:
         shell: bash
         run: |
           supabase functions deploy aams \
-            --remote="$SUPABASE_PROJECT_REF" \
+            --use-api="$SUPABASE_PROJECT_REF" \
             --no-verify-jwt \
             --use-api \
             --yes
