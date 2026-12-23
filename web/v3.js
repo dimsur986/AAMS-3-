@@ -2,8 +2,8 @@
 'use strict';
 function can(action){return !!(State.user&&(State.user.role==='SUPER_ADMIN'||(State.data.permissions||[]).includes(action)));}
 function isReady(a){return a.status==='Berfungsi'&&!['Rusak','Rusak Berat'].includes(a.condition)&&!!a.nextCalibration&&daysFromToday(a.nextCalibration)>=0&&!(State.data.reports||[]).some(r=>r.assetId===a.id&&['Baru','Diproses'].includes(r.status))&&!(State.data.maintenance||[]).some(m=>m.assetCode===a.assetCode&&['In Progress','Pending'].includes(m.status));}
-const V3_PAGES={backup:'Ekspor & Backup',stock:'Stock Opname',documents:'Dokumen & Sertifikat',approvals:'Pengajuan & Delegasi',permissions:'Administration Center',notifications:'Notifikasi',account:'Keamanan Akun'};
-const V3_ACTION_LABELS={saveAsset:'Tambah/edit aset',deleteAsset:'Arsip aset',saveMaintenance:'Catat tindak lanjut',updateMaintenanceStatus:'Pembaruan tindak lanjut',submitAssetReport:'Pelaporan kendala',verifyAssetReport:'Verifikasi laporan',rejectAssetReport:'Tolak laporan',resolveAssetReport:'Tutup laporan',saveMutation:'Mutasi',saveLoan:'Peminjaman',returnLoan:'Pengembalian',startStock:'Buka stock opname',checkStock:'Pemeriksaan inventaris',closeStock:'Finalisasi stock opname',uploadDocument:'Unggah dokumen',verifyDocument:'Verifikasi dokumen',markNotification:'Tandai notifikasi',requestTransaction:'Pengajuan',approveTransaction:'Persetujuan'};
+const V3_PAGES={archive:'Arsip Aset',backup:'Ekspor & Backup',stock:'Stock Opname',documents:'Dokumen & Sertifikat',approvals:'Pengajuan & Delegasi',permissions:'Administration Center',notifications:'Notifikasi',account:'Keamanan Akun'};
+const V3_ACTION_LABELS={saveAsset:'Tambah/edit aset',deleteAsset:'Arsip aset',restoreAsset:'Pulihkan aset',saveMaintenance:'Catat tindak lanjut',updateMaintenanceStatus:'Pembaruan tindak lanjut',submitAssetReport:'Pelaporan kendala',verifyAssetReport:'Verifikasi laporan',rejectAssetReport:'Tolak laporan',resolveAssetReport:'Tutup laporan',saveMutation:'Mutasi',saveLoan:'Peminjaman',returnLoan:'Pengembalian',startStock:'Buka stock opname',checkStock:'Pemeriksaan inventaris',closeStock:'Finalisasi stock opname',uploadDocument:'Unggah dokumen',verifyDocument:'Verifikasi dokumen',markNotification:'Tandai notifikasi',requestTransaction:'Pengajuan',approveTransaction:'Persetujuan'};
 const oldSetRoute=setRoute, oldRenderCurrent=renderCurrent, oldRbac=applyRbacUI;
 let stockFilter='';
 function v3Options(list,val,label){return list.map(x=>'<option value="'+esc(val(x))+'">'+esc(label(x))+'</option>').join('');}
@@ -16,7 +16,7 @@ function v3Card(title,body){return '<div class="card v3-card"><h3 class="card-ti
 function v3Init(){
  const nav=$('sidebarNav'),group=document.createElement('div');group.className='nav-group';group.innerHTML='<div class="nav-group-label">OPERASIONAL</div>'+Object.keys(V3_PAGES).map(k=>'<button type="button" class="nav-item" data-route="'+k+'" data-tooltip="'+esc(V3_PAGES[k])+'"><span class="nav-icon">•</span><span class="nav-label">'+esc(V3_PAGES[k])+'</span></button>').join('');nav.appendChild(group);
  const page=document.createElement('section');page.id='view-v3';page.className='page-view';$('mainContent').appendChild(page);
- page.addEventListener('submit',v3Submit);page.addEventListener('click',v3Click);
+ page.addEventListener('submit',v3Submit);page.addEventListener('click',v3Click);page.addEventListener('input',archiveInput);page.addEventListener('change',archiveInput);
  page.addEventListener('input',ev=>{if(ev.target.id==='stockSearch'){stockFilter=ev.target.value;for(const tr of page.querySelectorAll('[data-stock-code]'))tr.hidden=!tr.dataset.stockCode.toLowerCase().includes(stockFilter.toLowerCase());}});
 }
 setRoute=function(route){
@@ -30,7 +30,9 @@ function renderV3(){
  const page=$('view-v3');if(!page)return;
  const d=State.data, loc=v3Options(getLocations(),x=>x,x=>x), assets=v3Options(d.assets.filter(x=>x.status!=='Diarsipkan'),x=>x.id,x=>x.assetCode+' — '+x.assetName);
  let html='<div class="page-header"><h1 class="page-title">'+esc(V3_PAGES[State.route])+'</h1></div>';
- if(State.route==='backup'){
+ if(State.route==='archive'){
+  page.innerHTML=html+archivePageHtml();renderArchiveResults();return;
+ }else if(State.route==='backup'){
   if(!isAdmin())return;
   html+='<div class="card v3-card report-export-card"><div class="report-export-heading"><div><h3 class="card-title">Ekspor laporan inventaris</h3><p class="caption-text">Dokumen administrasi siap ditinjau dan dicetak; terpisah dari backup database.</p></div><span class="badge badge-success">Excel .xlsx</span></div><div class="report-export-meta"><div><span>Jenis laporan</span><strong>Inventaris Aset</strong></div><div><span>Periode</span><strong>Semua periode</strong></div><div><span>Cakupan</span><strong>Seluruh aset</strong></div></div><p class="caption-text">Ringkasan status, kondisi, lokasi dan kategori • daftar aset • detail pengadaan dan kalibrasi. Memuat data terbaru dari Supabase, termasuk aset diarsipkan.</p><button type="button" class="btn btn-primary" data-v3="exportInventoryReport" data-id="">Unduh Laporan Excel (.xlsx)</button></div>';
   html+=v3Card('Backup data Excel','<p>Backup teknis: pertahankan nama worksheet dan kolom asli untuk kebutuhan migrasi. Password dan token tidak disertakan; berkas media disimpan privat terpisah.</p>'+v3Btn('Unduh Excel (.xlsx)','exportDatabase',''));
@@ -73,6 +75,7 @@ async function v3Submit(e){e.preventDefault();const form=e.target, btn=form.quer
  }catch(err){toast(err.message,'error');}finally{btn.disabled=false;}
 }
 async function v3Click(e){const b=e.target.closest('[data-v3]');if(!b)return;let a=b.dataset.v3,id=b.dataset.id,d={id};if(a==='navigate')return setRoute(id);
+ if(a.startsWith('archive'))return archiveHandleClick(a,id);
  if(a==='downloadDocument'){b.disabled=true;try{const r=await api(a,{id});const l=document.createElement('a');l.href=r.url;l.target='_blank';l.rel='noopener noreferrer';l.click();}catch(err){toast(err.message,'error');}finally{b.disabled=false;}return;}
  if(a==='exportInventoryReport')return exportExcel(b);
  if(a==='exportDatabase')return exportDatabaseV4(b);

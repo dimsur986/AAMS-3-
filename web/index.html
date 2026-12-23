@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=410" />
+  <link rel="stylesheet" href="styles.css?v=420" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -476,7 +476,7 @@
                 <option value="Dalam Perbaikan">Dalam Perbaikan</option>
                 <option value="Butuh Kalibrasi">Butuh Kalibrasi</option>
                 <option value="Dipinjam">Dipinjam</option>
-                <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+                <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option>
               </select>
               <button type="button" id="dashResetFilterBtn" class="btn btn-ghost btn-sm">Reset</button>
             </div>
@@ -618,6 +618,7 @@
               <p class="page-subtitle">Kelola inventaris peralatan anestesi, pemindaian QR, dan status kalibrasi per ruangan</p>
             </div>
             <div class="action-buttons-row">
+              <button type="button" class="btn btn-outline" data-route="archive">Arsip Aset</button>
               <button type="button" id="openQrScannerBtn" class="btn btn-outline">📷 Scan QR</button>
               <button type="button" id="addAssetBtn" class="btn btn-primary">+ Tambah Aset</button>
             </div>
@@ -670,7 +671,7 @@
                   <option value="Dalam Perbaikan">Dalam Perbaikan</option>
                   <option value="Butuh Kalibrasi">Butuh Kalibrasi</option>
                   <option value="Dipinjam">Dipinjam</option>
-                  <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+                  <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option>
                 </select>
               </div>
               <div class="form-group">
@@ -851,7 +852,7 @@
                       <option value="Dalam Perbaikan">Dalam Perbaikan</option>
                       <option value="Butuh Kalibrasi">Butuh Kalibrasi</option>
                       <option value="Dipinjam">Dipinjam</option>
-                      <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+                      <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option>
                     </select>
                     <div id="err-formStatus" class="field-error hidden"></div>
                   </div>
@@ -1657,7 +1658,7 @@
                 <option value="Butuh Kalibrasi">Butuh Kalibrasi / Akurasi</option>
                 <option value="Aksesoris / Sensor">Aksesoris / Kabel / Sensor</option>
                 <option value="Daya / Baterai">Daya / Baterai</option>
-                <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+                <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option>
               </select>
             </div>
             
@@ -1706,7 +1707,7 @@
               <option value="Butuh Kalibrasi">Butuh Kalibrasi / Akurasi</option>
               <option value="Aksesoris / Sensor">Aksesoris / Kabel / Sensor</option>
               <option value="Daya / Baterai">Daya / Baterai</option>
-              <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+              <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option>
             </select>
           </div>
           
@@ -1752,8 +1753,9 @@
   <script src="supabase-api.js?v=400"></script>
   <script src="backup.js?v=400"></script>
   <script src="inventory-report.js?v=410"></script>
-  <script src="app.js?v=410"></script>
-  <script src="v3.js?v=410"></script>
+  <script src="app.js?v=420"></script>
+  <script src="archive.js?v=420"></script>
+  <script src="v3.js?v=420"></script>
   <script src="incident.js?v=400"></script>
 </body>
 </html>

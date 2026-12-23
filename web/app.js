@@ -298,14 +298,14 @@ function findAsset(codeOrId) {
 }
 function getAttention() {
   const items = [];
-  State.data.assets.forEach((a) => {
+  State.data.assets.filter(a=>a.status!=='Diarsipkan').forEach((a) => {
     const e = calEff(a);
     if (e === 'Terlambat') items.push({ kind: 'cal', title: 'Kalibrasi terlambat', sub: a.assetCode + ' — ' + a.assetName, code: a.assetCode, route: 'calibration' });
     else if (e === 'Mendekati Jatuh Tempo') items.push({ kind: 'cal', title: 'Kalibrasi mendekati jatuh tempo', sub: a.assetCode + ' — ' + fmtDate(a.nextCalibration), code: a.assetCode, route: 'calibration' });
     if (a.status === 'Dalam Perbaikan') items.push({ kind: 'repair', title: 'Aset dalam perawatan/perbaikan', sub: a.assetCode + ' — ' + a.assetName, code: a.assetCode, route: 'assets' });
     if (a.status === 'Rusak Berat') items.push({ kind: 'bad', title: 'Aset rusak berat', sub: a.assetCode + ' — ' + a.assetName, code: a.assetCode, route: 'assets' });
   });
-  State.data.maintenance.forEach((m) => {
+  State.data.maintenance.filter(m=>findAsset(m.assetCode)?.status!=='Diarsipkan').forEach((m) => {
     const e = maintEff(m);
     if (e === 'Terlambat' || e === 'Pending') items.push({ kind: 'maint', title: (m.activityType || 'Kegiatan') + (e === 'Terlambat' ? ' terlambat' : ' tertunda'), sub: m.assetCode + ' — jadwal ' + fmtDate(m.scheduleDate), code: m.assetCode, route: 'calibration' });
   });
@@ -327,7 +327,7 @@ function applyRbacUI() {
   });
   if ($('addAssetBtn')) $('addAssetBtn').classList.toggle('hidden', !editor);
   if ($('emptyAddAssetBtn')) $('emptyAddAssetBtn').classList.toggle('hidden', !editor);
-  if ($('detailEditBtn')) $('detailEditBtn').classList.toggle('hidden', !editor);
+  if ($('detailEditBtn')) $('detailEditBtn').classList.toggle('hidden', !editor||findAsset(State.detailId)?.status==='Diarsipkan');
   $$('[data-quick="new-asset"]').forEach((el) => el.classList.toggle('hidden', !editor));
 }
 function showLogin(msg) {
@@ -345,6 +345,8 @@ function showApp() {
   $('appShell').classList.remove('hidden');
 }
 function forceLogout(msg) {
+  if($('assetArchiveModal')){closeModal('assetArchiveModal');$('assetArchiveModal').innerHTML='';}
+  if(typeof ArchiveUI!=='undefined'){ArchiveUI.owner='';ArchiveUI.selected.clear();ArchiveUI.modal=null;}
   State.data={assets:[],maintenance:[],mutations:[],loans:[],migrations:[],auditLogs:[],users:[],settings:{},reports:[]};
   State.token = null; State.user = null;
   clearAuthV4();
@@ -491,10 +493,10 @@ function globalSearch() {
   const q = $('globalSearchInput').value.trim().toLowerCase();
   const box = $('globalSearchResults');
   if (!q) { box.classList.add('hidden'); return; }
-  const hits = State.data.assets.filter((a) =>
+  const hits = State.data.assets.filter((a) => a.status!=='Diarsipkan' && (
     String(a.assetCode).toLowerCase().includes(q) ||
     String(a.assetName).toLowerCase().includes(q) ||
-    String(a.serialNumber || '').toLowerCase().includes(q)
+    String(a.serialNumber || '').toLowerCase().includes(q))
   ).slice(0, 8);
   box.innerHTML = hits.length
     ? hits.map((a) => '<button type="button" class="gs-item" data-gs="' + esc(a.id) + '"><span><span class="gs-code">' + esc(a.assetCode) + '</span> ' + esc(a.assetName) + '</span><span class="gs-meta">' + esc(a.location) + '</span></button>').join('')
@@ -525,7 +527,7 @@ function closeModal(id) {
   if (id === 'qrScannerModal') stopQrScanner();
 }
 function renderDatalist() {
-  $('assetCodeDatalist').innerHTML = State.data.assets.map((a) => '<option value="' + esc(a.assetCode) + '">' + esc(a.assetName) + '</option>').join('');
+  $('assetCodeDatalist').innerHTML = State.data.assets.filter(a=>a.status!=='Diarsipkan').map((a) => '<option value="' + esc(a.assetCode) + '">' + esc(a.assetName) + '</option>').join('');
 }
 function populateStaticSelects() {
   const cats = getCategories(), locs = getLocations();
@@ -651,7 +653,7 @@ function filteredAssets() {
   const f = State.filters;
   const code = f.code.trim().toLowerCase(), name = f.name.trim().toLowerCase();
   let list = State.data.assets.filter((a) =>
-    (!code || String(a.assetCode).toLowerCase().includes(code) || String(a.serialNumber || '').toLowerCase().includes(code)) &&
+    a.status!=='Diarsipkan' && (!code || String(a.assetCode).toLowerCase().includes(code) || String(a.serialNumber || '').toLowerCase().includes(code)) &&
     (!name || String(a.assetName).toLowerCase().includes(name) || String(a.brandModel || '').toLowerCase().includes(name)) &&
     (!f.category || a.category === f.category) &&
     (!f.condition || a.condition === f.condition) &&
@@ -668,8 +670,9 @@ function filteredAssets() {
   return list;
 }
 function renderQuickPills() {
-  const total = State.data.assets.length;
-  const counts = countBy(State.data.assets, (a) => a.location);
+  const active=State.data.assets.filter(a=>a.status!=='Diarsipkan');
+  const total = active.length;
+  const counts = countBy(active, (a) => a.location);
   const cur = State.filters.location;
   const pills = ['<button type="button" class="pill' + (!cur ? ' active' : '') + '" data-loc="">Semua<span class="cnt">' + total + '</span></button>']
     .concat(getLocations().map((l) => '<button type="button" class="pill' + (cur === l ? ' active' : '') + '" data-loc="' + esc(l) + '">' + esc(l) + '<span class="cnt">' + (counts[l] || 0) + '</span></button>'));
@@ -684,7 +687,7 @@ function renderSavedFilters() {
     : '<span class="caption-text">Belum ada.</span>';
 }
 function syncFilterInputs() {
-  const f = State.filters;
+  const f = State.filters;if(f.status==='Diarsipkan')f.status='';
   $('filterAssetCode').value = f.code;
   $('filterAssetName').value = f.name;
   $('filterCategory').value = f.category;
@@ -724,13 +727,13 @@ function renderAssetsPage() {
       '<button type="button" class="icon-act" title="Lihat Detail" aria-label="Detail ' + esc(a.assetCode) + '" data-act="detail" data-id="' + esc(a.id) + '">👁️</button>' +
       (editor ? '<button type="button" class="icon-act" title="Edit Aset" aria-label="Edit ' + esc(a.assetCode) + '" data-act="edit" data-id="' + esc(a.id) + '">✏️</button>' : '') +
       '<button type="button" class="icon-act" title="Label QR 8×6 cm" aria-label="QR ' + esc(a.assetCode) + '" data-act="qr" data-id="' + esc(a.id) + '">🔳</button>' +
-      (admin ? '<button type="button" class="icon-act del" title="Hapus Aset" aria-label="Hapus ' + esc(a.assetCode) + '" data-act="delete" data-id="' + esc(a.id) + '">🗑️</button>' : '') +
+      (admin ? '<button type="button" class="icon-act del" title="Arsipkan Aset" aria-label="Arsipkan ' + esc(a.assetCode) + '" data-act="delete" data-id="' + esc(a.id) + '">📦</button>' : '') +
       '</div></td></tr>';
   }).join('');
   $('inventoryEmptyState').classList.toggle('hidden', list.length > 0);
   $('assetsTable').classList.toggle('hidden', list.length === 0);
   $('inventorySummaryText').textContent = 'Menampilkan ' + (list.length ? start + 1 : 0) + '–' + Math.min(start + State.pageSize, list.length) + ' dari ' + list.length + ' aset' +
-    (list.length !== State.data.assets.length ? ' (terfilter dari ' + State.data.assets.length + ')' : '');
+    (list.length !== State.data.assets.filter(a=>a.status!=='Diarsipkan').length ? ' (terfilter dari ' + State.data.assets.filter(a=>a.status!=='Diarsipkan').length + ')' : '');
   $('paginationInfo').textContent = 'Halaman ' + State.page + ' dari ' + pages;
   $('prevPageBtn').disabled = State.page <= 1;
   $('nextPageBtn').disabled = State.page >= pages;
@@ -771,18 +774,9 @@ async function reload(opts) {
     loading.classList.add('hidden');
   }
 }
-async function deleteAsset(id) {
+function deleteAsset(id) {
   if (!can('deleteAsset')) { toast('Akses arsip ditolak.', 'error'); return; }
-  const a = findAsset(id);
-  if (!a) return;
-  const ok = await askConfirm('Arsipkan aset', 'Arsipkan aset ' + a.assetCode + ' (' + a.assetName + ')? Riwayat tetap disimpan.', 'Ya, arsipkan');
-  if (!ok) return;
-  try {
-    await api('deleteAsset', { id: a.id, assetCode: a.assetCode });
-    toast('Aset ' + a.assetCode + ' diarsipkan.', 'success');
-    await reload({ silent: true });
-    if (State.route === 'asset-detail') setRoute(State.prevRoute);
-  } catch (e) { toast(e.message, 'error'); }
+  openArchiveDialog([id],'archive');
 }
 
 /* ============ MODUL 5: Form Tambah / Edit Aset ============ */
@@ -799,6 +793,7 @@ function showPhotoPreview(url) {
 }
 function openAssetForm(asset) {
   if (!canEditMasterAsset()) { toast('Peran Anda tidak memiliki izin menambah atau mengubah aset.', 'warning'); return; }
+  if(asset?.status==='Diarsipkan'){toast('Pulihkan aset terlebih dahulu dari menu Arsip Aset.','warning');return;}
   const editing = !!asset;
   $('assetForm').reset();
   populateStaticSelects();
@@ -948,6 +943,7 @@ function detailTabHtml(a, tab) {
       '</div></div>' +
       '<div class="detail-group-box"><div class="detail-group-title">4. Kondisi &amp; Status Operasional</div><div class="kv-grid">' +
         kv('Kondisi Fisik', badgeFor(a.condition || 'Baik')) + kv('Status Operasional', badgeFor(a.status)) +
+        (a.status==='Diarsipkan' ? kv('Alasan Arsip',esc(a.archiveReason||'Belum tercatat'))+kv('Petugas Arsip',esc(a.archivedBy||'Belum tercatat'))+kv('Tanggal Arsip',esc(archiveDate(a.archivedAt))) : (a.restoredAt?kv('Terakhir Dipulihkan',esc(archiveDate(a.restoredAt)))+kv('Alasan Pemulihan',esc(a.restoreReason||'')):'')) +
       '</div></div>' +
       '<div class="detail-group-box"><div class="detail-group-title">5. Informasi Kalibrasi</div><div class="kv-grid">' +
         kv('Kalibrasi Terakhir', esc(fmtDate(a.lastCalibration))) + kv('Kalibrasi Berikutnya', esc(fmtDate(a.nextCalibration))) +
@@ -1026,23 +1022,26 @@ function renderDetail() {
   const a = findAsset(State.detailId);
   const c = $('assetDetailContainer');
   if (!a) { c.innerHTML = '<div class="card"><div class="empty-title">Aset tidak ditemukan</div><p class="empty-desc">Data mungkin sudah dihapus.</p></div>'; return; }
+  const archived=a.status==='Diarsipkan';
+  if($('backFromDetailBtn'))$('backFromDetailBtn').textContent=State.prevRoute==='archive'?'← Kembali ke Arsip Aset':'← Kembali ke Daftar Aset';
+  if($('detailEditBtn'))$('detailEditBtn').classList.toggle('hidden',archived||!canEditMasterAsset());
   const tabs = [['overview', 'Ringkasan Lengkap'], ['reports', 'Laporan QR'], ['cal', 'Riwayat Kalibrasi'], ['maint', 'Riwayat Pemeliharaan'], ['mut', 'Mutasi'], ['loan', 'Peminjaman'], ['history', 'Riwayat Perubahan']];
   c.innerHTML =
     '<div class="detail-side">' +
     '<div class="card">' + (a.photoUrl ? '<img class="detail-photo" alt="Foto ' + esc(a.assetName) + '" src="' + esc(a.photoUrl) + '">' : '<div class="detail-photo-ph" aria-hidden="true">🩺</div>') + '</div>' +
-    '<div class="card qr-box" id="detailQrCard">' +
+    (archived?'<div class="card"><h3 class="card-title">Aset Diarsipkan</h3><p>QR publik dinonaktifkan. Riwayat aset tetap tersedia.</p><button type="button" class="btn btn-outline" data-route="archive">Buka Arsip Aset</button></div></div>':('<div class="card qr-box" id="detailQrCard">' +
       '<div class="card-title">8. QR Code Aset (Label 8×6 cm)</div>' +
       renderQrLabelHtml(a, 'detailQr') +
       '<div class="caption-text" style="text-align:center">Parameter QR: <strong>?asset=' + esc(a.id) + '</strong></div>' +
       '<div class="action-buttons-row">' +
         '<button type="button" class="btn btn-outline btn-sm" id="qrDownloadBtn">Unduh QR</button>' +
         '<button type="button" class="btn btn-primary btn-sm" id="qrPrintBtn">🖨️ Cetak Label 8×6 cm</button>' +
-      '</div></div></div>' +
+      '</div></div></div>')) +
     '<div class="card"><div class="detail-head"><div><div class="detail-name">' + esc(a.assetName) + '</div><div class="detail-code">' + esc(a.assetCode) + ' • ' + esc(a.category) + ' • ' + esc(a.location) + '</div></div><div>' + badgeFor(a.status) + '</div></div>' +
-    '<div class="action-buttons-row mb-3"><button type="button" class="btn btn-outline btn-sm" data-dact="maint">+ Kalibrasi / Pemeliharaan</button><button type="button" class="btn btn-outline btn-sm" data-dact="mutation">Mutasi</button><button type="button" class="btn btn-outline btn-sm" data-dact="loan">Pinjamkan</button><button type="button" class="btn btn-danger btn-sm" data-dact="report">⚠️ Laporkan Kendala</button></div>' +
+    (archived?'': '<div class="action-buttons-row mb-3"><button type="button" class="btn btn-outline btn-sm" data-dact="maint">+ Kalibrasi / Pemeliharaan</button><button type="button" class="btn btn-outline btn-sm" data-dact="mutation">Mutasi</button><button type="button" class="btn btn-outline btn-sm" data-dact="loan">Pinjamkan</button><button type="button" class="btn btn-danger btn-sm" data-dact="report">⚠️ Laporkan Kendala</button></div>') +
     '<div class="tabs-bar" role="tablist">' + tabs.map((t) => '<button type="button" role="tab" class="tab-btn' + (State.detailTab === t[0] ? ' active' : '') + '" data-dtab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
     '<div id="detailTabBody">' + detailTabHtml(a, State.detailTab) + '</div></div>';
-  buildQr($('detailQr'), getPublicAssetUrl(a));
+  if(!archived)buildQr($('detailQr'), getPublicAssetUrl(a));
   if (State.focusQr) { State.focusQr = false; const q = $('detailQrCard'); if (q && q.scrollIntoView) q.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 }
 function buildQr(el, text) {
@@ -1091,9 +1090,9 @@ function renderMaintenance() {
     b.classList.toggle('active', b.getAttribute('data-maint-tab') === (State.maintTab || 'all'));
   });
 
-  const all = State.data.maintenance;
+  const all = State.data.maintenance.filter(m=>findAsset(m.assetCode)?.status!=='Diarsipkan');
   $('maintKpiWaitingCal').textContent = all.filter((m) => m.activityType === 'Kalibrasi' && ['Terjadwal', 'Pending'].indexOf(maintEff(m)) >= 0).length;
-  $('maintKpiDueSoon').textContent = State.data.assets.filter((a) => ['Mendekati Jatuh Tempo', 'Terlambat'].indexOf(calEff(a)) >= 0).length;
+  $('maintKpiDueSoon').textContent = State.data.assets.filter((a) => a.status!=='Diarsipkan' && ['Mendekati Jatuh Tempo', 'Terlambat'].indexOf(calEff(a)) >= 0).length;
   $('maintKpiActive').textContent = all.filter((m) => m.status === 'In Progress').length;
   $('maintKpiCompleted').textContent = all.filter((m) => m.status === 'Selesai').length;
 
@@ -1538,7 +1537,7 @@ function printReport(forPdf) {
 
 /* ============ MODUL 7: Kategori, Lokasi, Audit, Pengguna, Pengaturan ============ */
 function summaryCards(containerId, names, field, jumpField) {
-  const list = State.data.assets;
+  const list = State.data.assets.filter(a=>a.status!=='Diarsipkan');
   $(containerId).innerHTML = names.length ? names.map((n) => {
     const subset = list.filter((a) => a[field] === n);
     const ok = subset.filter((a) => a.status === 'Berfungsi').length;
