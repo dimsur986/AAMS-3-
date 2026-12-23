@@ -1,0 +1,41 @@
+(node:13) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ guest QR and guest incident without token; report is idempotent (109.37ms)
+✔ invalid session cannot submit staff report; staff identity overrides spoof (5.77ms)
+✔ private upload reservation, validate size and metadata, consume once, authorized download (9.86ms)
+✔ upload rejected when file bytes do not match the declared mime (magic-byte check) (3.35ms)
+✔ login and export admin only, safe headers and no credential hashes (6.06ms)
+✔ QR publik tidak membutuhkan sesi, tidak membocorkan data privat (16.31ms)
+✔ laporan guest tersimpan tanpa mengubah status aset / membutuhkan sesi (2.62ms)
+✔ perawat tidak bisa mengedit aset dan tidak melihat auth linkage (0.97ms)
+✔ admin tambah/edit aset dan kode duplikat ditolak (0.71ms)
+✔ NIC menggantikan PJR hanya ruangan dan masa berlaku delegasi (2.08ms)
+✔ verifikasi laporan, cegah tutup sebelum bukti teknis selesai, lalu tutup (1.22ms)
+✔ stock opname tidak bisa difinalisasi sebelum semua diperiksa (0.61ms)
+✔ peminjaman dan pengembalian mengubah status tanpa menyatakan kesiapan otomatis (0.89ms)
+✔ impor aset batch upsert berdasarkan kode, duplikat ditolak (0.97ms)
+✔ pengaturan tersimpan sebagai key/value (0.48ms)
+✔ pengajuan, persetujuan, dan pencegahan approval ganda (0.74ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+Frontend JavaScript: node --check passed. Edge TypeScript: stripTypeScriptTypes + node --check passed.
+Browser smoke: NOT RUN (Chromium wrapper installed but actual binary unavailable; network sandbox blocks the download).
+Live Supabase/SQL execution: NOT RUN (no project credentials / DB runtime).
+
+--- Perubahan pada revisi ini (hardening) ---
+1. Validasi magic-byte lampiran: setelah metadata Storage (ukuran/mimetype) dicocokkan,
+   byte awal objek yang sudah ter-upload kini diunduh dan dicocokkan terhadap tanda
+   tangan biner format yang diklaim (JPEG/PNG/WEBP/MP4/WEBM/PDF). Mencegah file yang
+   diganti nama/Content-Type-nya lolos sebagai lampiran media yang sah.
+   -> tes baru: "upload rejected when file bytes do not match the declared mime".
+2. Ekstraksi IP untuk rate limiting (login, guest report, lookup) kini mengambil entri
+   TERAKHIR dari header X-Forwarded-For (ditambahkan oleh edge Supabase sendiri),
+   bukan entri PERTAMA (yang bisa diisi bebas oleh pemanggil). Tidak ada tes otomatis
+   untuk ini karena bergantung pada perilaku header di infrastruktur Supabase yang
+   sesungguhnya, bukan sesuatu yang bisa disimulasikan di mock lokal.

@@ -1,0 +1,45 @@
+import {createRequire} from 'node:module'; const {chromium}=createRequire(import.meta.url)('playwright');
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../web');
+const mime={'.js':'application/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.mp4':'video/mp4'};
+const server=http.createServer(async(req,res)=>{try{const name=new URL(req.url,'http://localhost').pathname;const file=path.resolve(root,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(root+'/'))throw Error();res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');res.end(await fs.readFile(file));}catch{res.statusCode=404;res.end('Not found');}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const local='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||chromium.executablePath(),headless:true,args:['--no-sandbox']});
+try {
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const faults=[],requests=[];page.on('pageerror',e=>faults.push(e.message));
+ const user={id:'u',name:'Admin Test',role:'SUPER_ADMIN',username:'admin',unit:'Anestesi'},asset={id:'a1',assetCode:'A001',assetName:'Alat Uji',location:'OK 1',condition:'Baik',status:'Berfungsi',category:'Medis Anestesi',nextCalibration:'2099-01-01'};
+ await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
+ await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
+ await page.route('**/config.js?*',r=>r.fulfill({contentType:'application/javascript',body:"window.AAMS_CONFIG={SUPABASE_URL:'https://test.supabase.co',SUPABASE_KEY:'public-test-key'};"}));
+ await page.route('https://test.supabase.co/**',async r=>{
+  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'apikey,content-type','access-control-allow-methods':'POST,OPTIONS'};
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+  const body=r.request().postDataJSON();requests.push(body);
+  let result={ok:true};
+  if(body.action==='getPublicAsset')result={ok:true,asset,locationOptions:['OK 1']};
+  else if(body.action==='submitIncidentGuestV312')result={ok:true,report:{id:'RPT-TEST'}};
+  else if(body.action==='login')result={ok:true,token:'mock-token',refreshToken:'mock-refresh',expiresAt:Math.floor(Date.now()/1000)+3600,user};
+  else if(body.action==='getAllData')result={ok:true,user,data:{assets:[asset],maintenance:[],mutations:[],loans:[],migrations:[],auditLogs:[],users:[user],settings:{hospitalName:'RSUA',defaultLocations:'OK 1'},reports:[],permissions:[],stockOpnames:[],stockDetails:[],documents:[],approvalLogs:[],rolePermissions:[],delegations:[],notifications:[]}};
+  else if(body.action==='submitIncidentV31')result={ok:true,report:{id:'RPT-STAFF'}};
+  await r.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(result)});
+ });
+ await page.goto(local+'/?asset=a1');
+ await page.locator('[data-public-report="Kerusakan"]').waitFor({state:'visible'});
+ await page.locator('[data-public-report="Kerusakan"]').click();
+ await page.locator('#incName').fill('Tamu');await page.locator('#incUnit').fill('OK 1');await page.locator('#incRole').fill('Perawat');await page.locator('#incDescription').fill('Alarm tidak berfungsi.');
+ await page.locator('#incNext').click();await page.locator('#incSend').click();
+ await page.locator('#incPreview').filter({hasText:'RPT-TEST'}).waitFor();
+ const guest=requests.find(x=>x.action==='submitIncidentGuestV312');assert.equal(guest.token,'');assert.equal(guest.data.reporterName,'Tamu');assert(!Object.hasOwn(guest.data,'priority'));assert(!Object.hasOwn(guest.data,'reporterContact'));
+ await page.goto(local);await page.locator('#loginUsername').fill('admin');await page.locator('#loginPassword').fill('passwordtest');await page.locator('#loginSubmitBtn').click();await page.locator('#appShell').waitFor({state:'visible'});
+ await page.evaluate(()=>setRoute('backup'));await page.getByText('Backup data Excel',{exact:true}).waitFor();await page.getByText('Unduh Excel (.xlsx)',{exact:true}).waitFor();
+ await page.goto(local+'/?asset=a1');
+ await page.locator('#incidentModal').waitFor({state:'visible'});assert.equal(await page.locator('#incGuest').isVisible(),false);assert.match(await page.locator('#incIdentity').textContent(),/Admin Test/);
+ await page.locator('#incDescription').fill('Uji laporan login');await page.locator('#incNext').click();await page.locator('#incSend').click();await page.locator('#incPreview').filter({hasText:'RPT-STAFF'}).waitFor();
+ assert.equal(requests.find(x=>x.action==='submitIncidentV31').token,'mock-token');
+ assert.deepEqual(faults,[]);console.log('PASS: mobile guest QR, login, admin backup view, logged-in QR auto identity; no JS page errors (mock API).');
+} finally {await browser.close();server.close();}

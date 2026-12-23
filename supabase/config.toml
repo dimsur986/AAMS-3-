@@ -1,0 +1,4 @@
+project_id = "aams-rsua"
+[functions.aams]
+verify_jwt = false
+entrypoint = "./functions/aams/index.ts"

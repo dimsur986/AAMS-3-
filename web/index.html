@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#123B70" />
+  <title>AAMS RSUA 4.0 — Anesthesia Asset Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+</head>
+<body>
+  <!-- Toast / Alert Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- =====================================================================
+       MODUL 1: LANDING PAGE HASIL PEMINDAIAN QR (AKSES PUBLIK TANPA LOGIN)
+       ===================================================================== -->
+  <section id="publicAssetView" class="public-shell hidden" aria-label="Informasi Publik Aset Medis">
+    <header class="public-topbar">
+      <div class="public-topbar-inner">
+        <div class="public-brand">
+          <div class="public-logo-ecg" aria-hidden="true">
+            <svg viewBox="0 0 36 24" width="26" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="2 13 8 13 11 4 15 20 19 9 22 13 34 13" />
+            </svg>
+          </div>
+          <div>
+            <div class="public-brand-title">AAMS <span class="public-ver-tag">2.0</span></div>
+            <div class="public-brand-sub">Anesthesia Asset Management System</div>
+          </div>
+        </div>
+        <div class="public-rsua-badge">
+          <img src="assets/logo-rsua.png" alt="Logo RS Universitas Airlangga" class="public-rsua-logo" onerror="this.style.display='none'" />
+          <span class="public-access-pill">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+            </svg>
+            Akses Publik
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <main class="public-container">
+      <div id="publicLoadingBox" class="public-card public-state-card">
+        <span class="spinner spinner--dark"></span>
+        <span>Memuat identitas aset medis dari sistem RS Universitas Airlangga...</span>
+      </div>
+
+      <div id="publicErrorBox" class="public-card hidden" role="alert">
+        <div class="alert-box alert-danger" id="publicErrorText" style="margin-bottom:14px"></div>
+        <button type="button" id="publicErrorLoginBtn" class="btn btn-primary btn-block">Masuk ke Sistem AAMS</button>
+      </div>
+
+      <div id="publicAssetContent" class="public-grid hidden">
+        <!-- Kolom Kiri: Identitas Utama & Visual Aset -->
+        <div class="public-card public-identity-card">
+          <div class="public-card-header-meta">
+            <span class="public-hospital-label">RS Universitas Airlangga • Instalasi Anestesi</span>
+            <span id="publicCategoryBadge" class="badge badge-info">-</span>
+          </div>
+
+          <div class="public-hero-split">
+            <div class="public-hero-text">
+              <h1 id="publicAssetName" class="public-asset-name">-</h1>
+              <div id="publicAssetCode" class="public-asset-code">-</div>
+              <div id="publicBrandModel" class="public-brand-model">-</div>
+
+              <div class="public-owner-box">
+                <span class="public-owner-icon" aria-hidden="true">🏥</span>
+                <div>
+                  <div class="public-owner-label">Unit Pemilik</div>
+                  <div id="publicUnitOwner" class="public-owner-value">Instalasi Anestesi &amp; Terapi Intensif</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="publicPhotoWrap" class="public-photo-wrap" aria-label="Foto Peralatan Medis"></div>
+          </div>
+        </div>
+
+        <!-- Kolom Kanan: Status Kesiapan Klinis & Akses Terbatas -->
+        <div class="public-side-stack">
+          <div class="public-card public-status-card">
+            <div class="public-section-label">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+              <span>Status Kesiapan &amp; Kalibrasi</span>
+            </div>
+
+            <div class="public-status-list">
+              <div class="public-status-row">
+                <span class="pk">Kondisi Fisik</span>
+                <span id="publicCondition" class="pv">-</span>
+              </div>
+              <div class="public-status-row">
+                <span class="pk">Status Operasional</span>
+                <span id="publicStatus" class="pv">-</span>
+              </div>
+              <div class="public-status-row">
+                <span class="pk">Status Kalibrasi</span>
+                <span id="publicCalStatus" class="pv">-</span>
+              </div>
+              <div class="public-status-row">
+                <span class="pk">Kategori Peralatan</span>
+                <span id="publicCategory" class="pv">-</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="public-card public-report-card">
+            <div class="public-section-label">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 1 5.4-5.4l-3 3-2-2z" />
+              </svg>
+              <span>Temukan Masalah pada Alat Ini?</span>
+            </div>
+            <p class="public-report-hint">Laporan Anda langsung masuk ke tim Instalasi Anestesi RSUA, tanpa perlu login.</p>
+            <button type="button" class="btn btn-primary btn-block" data-public-report="Kerusakan">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 1 5.4-5.4l-3 3-2-2z" /></svg>
+              Laporkan Kerusakan
+            </button>
+            <button type="button" class="btn btn-outline btn-block mt-2" data-public-report="Perpindahan Lokasi">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 22s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z" /><circle cx="12" cy="11" r="2.4" /></svg>
+              Laporkan Perpindahan Lokasi
+            </button>
+          </div>
+
+          <div class="public-card public-access-card">
+            <div class="public-restricted-banner">
+              <div class="public-restricted-icon" aria-hidden="true">🔒</div>
+              <div class="public-restricted-copy">
+                <strong>Informasi Akses Terbatas</strong>
+                <p>Login untuk melihat detail lengkap (Nomor Seri, Lokasi Ruangan, Penanggung Jawab, Nilai Perolehan &amp; Riwayat Kalibrasi/Pemeliharaan).</p>
+              </div>
+            </div>
+
+            <button type="button" id="publicToLoginBtn" class="btn btn-primary btn-block public-login-btn">
+              <span>Masuk untuk Akses Lengkap</span>
+              <span aria-hidden="true">&rarr;</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="public-footer-note">
+        <span>RS Universitas Airlangga • AAMS — Smart Management. Safe Anesthesia.</span>
+      </footer>
+    </main>
+  </section>
+
+  <!-- =====================================================================
+       MODUL 2: HALAMAN LOGIN DAN AUTENTIKASI
+       ===================================================================== -->
+  <section id="loginView" class="login-shell" aria-label="Halaman Masuk AAMS RSUA 4.0">
+    <video class="login-bg-video" autoplay muted loop playsinline preload="auto" poster="assets/bg-login-poster.jpg" aria-hidden="true" tabindex="-1">
+      <source src="assets/bg-login.mp4" type="video/mp4" />
+    </video>
+    <div class="login-bg-overlay" aria-hidden="true"></div>
+
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="login-logos-row">
+          <img src="assets/logo-rsua.png" alt="Logo RS Universitas Airlangga" class="login-rsua-img" onerror="this.style.display='none'" />
+          <span class="login-logos-divider" aria-hidden="true"></span>
+          <img src="assets/logo-we-care.png" alt="Logo WE C.A.R.E" class="login-care-img" onerror="this.style.display='none'" />
+        </div>
+        <div class="login-aams-mark">
+          <span class="login-ecg-badge" aria-hidden="true">
+            <svg viewBox="0 0 36 24" width="22" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="2 13 8 13 11 4 15 20 19 9 22 13 34 13" />
+            </svg>
+          </span>
+          <h1 class="login-title">AAMS</h1>
+        </div>
+        <p class="login-subtitle">Anesthesia Asset Management System</p>
+        <span class="login-unit-badge">RS Universitas Airlangga • Instalasi Anestesi</span>
+      </div>
+
+      <div id="loginErrorBox" class="alert-box alert-danger hidden" role="alert"></div>
+
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="loginUsername" class="form-label">Username atau Email <span class="req">*</span></label>
+          <input
+            id="loginUsername"
+            name="username"
+            type="text"
+            class="form-control"
+            placeholder="admin.anestesi@rsua.ac.id"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword" class="form-label">Password <span class="req">*</span></label>
+          <div class="input-password-wrap">
+            <input
+              id="loginPassword"
+              name="password"
+              type="password"
+              class="form-control"
+              placeholder="Masukkan password"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              id="togglePasswordBtn"
+              class="icon-btn-inline"
+              aria-label="Tampilkan atau sembunyikan password"
+              title="Tampilkan / Sembunyikan Password"
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="login-meta-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="loginRemember" disabled />
+            <span>Sesi pada tab ini</span>
+          </label>
+          <button type="button" id="forgotPasswordHintBtn" class="btn btn-link btn-xs" style="padding:0">Lupa password?</button>
+        </div>
+
+        <div id="forgotPasswordBox" class="alert-box alert-info hidden" style="font-size:12px">
+          Untuk pengaturan ulang kata sandi, hubungi <strong>Super Administrator</strong> agar dilakukan reset melalui menu Manajemen Pengguna.
+        </div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">
+          <span id="loginBtnSpinner" class="spinner hidden"></span>
+          <span id="loginBtnText">Masuk</span>
+        </button>
+
+        <button type="button" id="backToPublicAssetBtn" class="btn btn-outline btn-block mt-2 hidden">
+          &larr; Kembali ke Informasi Publik Aset
+        </button>
+      </form>
+
+      <div class="login-rbac-note">
+        <span aria-hidden="true">🛡️</span>
+        <span>Akses sesuai hak pengguna (Admin, Teknisi Medis/Kalibrasi, Perawat Anestesi)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       MAIN APPLICATION SHELL (MODUL 3 - 8)
+       ===================================================================== -->
+  <div id="appShell" class="app-shell hidden">
+    <div id="mobileBackdrop" class="mobile-backdrop hidden"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Navigasi Utama AAMS RSUA">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="sidebar-logo" aria-hidden="true">
+            <svg viewBox="0 0 36 24" width="22" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="2 13 8 13 11 4 15 20 19 9 22 13 34 13" />
+            </svg>
+          </div>
+          <div class="sidebar-brand-text">
+            <div class="sidebar-app-name">AAMS RSUA</div>
+            <div class="sidebar-app-sub">Anestesi • RS UA</div>
+          </div>
+        </div>
+        <button id="collapseSidebarBtn" type="button" class="sidebar-collapse-btn" title="Ciutkan / Perluas Sidebar" aria-label="Ciutkan atau perluas sidebar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+      </div>
+
+      <nav id="sidebarNav" class="sidebar-nav">
+        <div class="nav-group">
+          <div class="nav-group-label">OVERVIEW</div>
+          <button type="button" class="nav-item active" data-route="dashboard" data-tooltip="Dashboard">
+            <span class="nav-icon">📊</span>
+            <span class="nav-label">Dashboard</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">INVENTARIS ASET</div>
+          <button type="button" class="nav-item" data-route="assets" data-tooltip="Daftar Aset">
+            <span class="nav-icon">🩺</span>
+            <span class="nav-label">Daftar Aset</span>
+          </button>
+          <button type="button" class="nav-item" data-route="categories" data-tooltip="Kategori">
+            <span class="nav-icon">🏷️</span>
+            <span class="nav-label">Kategori</span>
+          </button>
+          <button type="button" class="nav-item" data-route="locations" data-tooltip="Lokasi / Ruangan">
+            <span class="nav-icon">🏥</span>
+            <span class="nav-label">Lokasi / Ruangan</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">OPERASIONAL</div>
+          <button type="button" class="nav-item" data-route="mutations" data-tooltip="Mutasi">
+            <span class="nav-icon">🔄</span>
+            <span class="nav-label">Mutasi</span>
+          </button>
+          <button type="button" class="nav-item" data-route="loans" data-tooltip="Peminjaman">
+            <span class="nav-icon">🤝</span>
+            <span class="nav-label">Peminjaman</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">PELAPORAN &amp; KALIBRASI</div>
+          <button type="button" class="nav-item" data-route="maintenance" data-tooltip="Pelaporan Kerusakan">
+            <span class="nav-icon">🧰</span>
+            <span class="nav-label">Pelaporan Kerusakan</span>
+          </button>
+          <button type="button" class="nav-item" data-route="calibration" data-tooltip="Kalibrasi">
+            <span class="nav-icon">📏</span>
+            <span class="nav-label">Kalibrasi</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">ADMINISTRASI</div>
+          <button type="button" class="nav-item" data-route="reports" data-tooltip="Laporan">
+            <span class="nav-icon">📄</span>
+            <span class="nav-label">Laporan</span>
+          </button>
+          <button type="button" class="nav-item" data-route="migration" data-tooltip="Migrasi Data">
+            <span class="nav-icon">📥</span>
+            <span class="nav-label">Migrasi Data</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">SISTEM</div>
+          <button type="button" class="nav-item" data-route="audit" data-tooltip="Audit Trail">
+            <span class="nav-icon">🛡️</span>
+            <span class="nav-label">Audit Trail</span>
+          </button>
+          <button type="button" class="nav-item" data-route="users" data-tooltip="Manajemen Pengguna">
+            <span class="nav-icon">👥</span>
+            <span class="nav-label">Manajemen Pengguna</span>
+          </button>
+          <button type="button" class="nav-item" data-route="settings" data-tooltip="Pengaturan">
+            <span class="nav-icon">⚙️</span>
+            <span class="nav-label">Pengaturan</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" id="sidebarLogoutBtn" class="nav-item nav-item--logout" data-tooltip="Logout">
+          <span class="nav-icon">🚪</span>
+          <span class="nav-label">Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-column">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" type="button" class="mobile-menu-btn" aria-label="Buka menu navigasi">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+          <div>
+            <div id="topbarBreadcrumb" class="breadcrumb">AAMS RSUA &gt; Dashboard</div>
+            <h2 id="topbarTitle" class="topbar-page-title">Dashboard</h2>
+          </div>
+        </div>
+
+        <div class="topbar-center">
+          <div class="global-search-box">
+            <span class="search-icon">🔍</span>
+            <input
+              type="search"
+              id="globalSearchInput"
+              class="global-search-input"
+              placeholder="Cari cepat kode, nama, atau nomor seri aset..."
+              aria-label="Pencarian global aset"
+            />
+            <div id="globalSearchResults" class="global-search-dropdown hidden"></div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="quick-actions-wrap">
+            <button type="button" id="quickActionsBtn" class="btn btn-outline btn-sm" aria-expanded="false">
+              ⚡ Aksi Cepat
+            </button>
+            <div id="quickActionsMenu" class="dropdown-menu hidden" role="menu">
+              <button type="button" class="dropdown-item" data-quick="new-asset">+ Tambah Aset</button>
+              <button type="button" class="dropdown-item" data-quick="scan-qr">📷 Scan QR Aset</button>
+              <button type="button" class="dropdown-item" data-quick="new-mutation">🔄 Catat Mutasi</button>
+              <button type="button" class="dropdown-item" data-quick="new-maint">🛠️ Catat Pemeliharaan / Kalibrasi</button>
+            </div>
+          </div>
+
+          <div class="notif-wrap">
+            <button type="button" id="notifBtn" class="icon-circle-btn" aria-label="Notifikasi dan peringatan aset">
+              🔔
+              <span id="notifBadge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notifDropdown" class="dropdown-menu dropdown-menu--wide hidden">
+              <div class="dropdown-header">Peringatan Kalibrasi &amp; Pemeliharaan</div>
+              <div id="notifList" class="notif-list"></div>
+            </div>
+          </div>
+
+          <div class="profile-wrap">
+            <button type="button" id="profileMenuBtn" class="profile-trigger">
+              <div id="userAvatar" class="user-avatar">DR</div>
+              <div class="profile-meta">
+                <div id="userNameDisplay" class="user-name">Pengguna RSUA</div>
+                <div id="userRoleDisplay" class="user-role">Instalasi Anestesi</div>
+              </div>
+              <span class="caret">▾</span>
+            </button>
+            <div id="profileDropdown" class="dropdown-menu hidden">
+              <div class="dropdown-header" id="profileUnitCaption">RS Universitas Airlangga</div>
+              <button type="button" class="dropdown-item" data-route="settings">⚙️ Pengaturan Sistem</button>
+              <button type="button" class="dropdown-item" data-route="audit">🛡️ Audit Trail</button>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="logoutBtn" class="dropdown-item text-danger">🚪 Keluar (Logout)</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content Area -->
+      <main id="mainContent" class="main-content">
+        <!-- =================================================================
+             MODUL 3: DASHBOARD UTAMA
+             ================================================================= -->
+        <section id="view-dashboard" class="page-view active" aria-label="Dashboard">
+          <div class="dash-brand-banner">
+            <img src="assets/logo-rsua.png" alt="Logo RS Universitas Airlangga" class="dash-banner-rsua" onerror="this.style.display='none'" />
+            <div class="dash-banner-text">
+              <div class="dash-banner-title">Smart Management. Safe Anesthesia.</div>
+              <div class="dash-banner-sub">Instalasi Anestesi • RS Universitas Airlangga</div>
+            </div>
+            <img src="assets/logo-we-care.png" alt="Logo WE C.A.R.E" class="dash-banner-care" onerror="this.style.display='none'" />
+          </div>
+          <div class="page-toolbar-row">
+            <div>
+              <h1 class="page-title">Dashboard</h1>
+              <p class="page-subtitle">Ringkasan inventaris peralatan medis &amp; kesiapan klinis Instalasi Anestesi RS Universitas Airlangga</p>
+            </div>
+            <div class="filter-inline-group">
+              <select id="dashFilterCategory" class="form-control form-control-sm" aria-label="Filter kategori dashboard">
+                <option value="">Semua Kategori</option>
+              </select>
+              <select id="dashFilterLocation" class="form-control form-control-sm" aria-label="Filter lokasi dashboard">
+                <option value="">Semua Lokasi</option>
+              </select>
+              <select id="dashFilterStatus" class="form-control form-control-sm" aria-label="Filter status dashboard">
+                <option value="">Semua Status</option>
+                <option value="Berfungsi">Berfungsi</option>
+                <option value="Dalam Perbaikan">Dalam Perbaikan</option>
+                <option value="Butuh Kalibrasi">Butuh Kalibrasi</option>
+                <option value="Dipinjam">Dipinjam</option>
+                <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+              </select>
+              <button type="button" id="dashResetFilterBtn" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <!-- 5 Summary Cards (Sesuai Modul 3C) -->
+          <div class="kpi-grid kpi-grid--5">
+            <div class="kpi-card" data-dash-jump="assets" data-status-jump="">
+              <div class="kpi-icon kpi-icon--navy">📦</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Total Aset</div>
+                <div id="kpiTotalAssets" class="kpi-value">0</div>
+                <div class="kpi-caption">Terdaftar di database</div>
+              </div>
+            </div>
+
+            <div class="kpi-card" data-dash-jump="assets" data-status-jump="Berfungsi">
+              <div class="kpi-icon kpi-icon--success">✅</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Siap Digunakan</div>
+                <div id="kpiActiveAssets" class="kpi-value">0</div>
+                <div class="kpi-caption">Status berfungsi normal</div>
+              </div>
+            </div>
+
+            <div class="kpi-card" data-dash-jump="assets" data-status-jump="Dalam Perbaikan">
+              <div class="kpi-icon kpi-icon--warning">🔧</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Dalam Perawatan</div>
+                <div id="kpiRepairAssets" class="kpi-value">0</div>
+                <div class="kpi-caption">Sedang perbaikan</div>
+              </div>
+            </div>
+
+            <div class="kpi-card" data-dash-jump="assets" data-status-jump="Rusak Berat">
+              <div class="kpi-icon kpi-icon--danger">🚫</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Aset Rusak</div>
+                <div id="kpiBrokenAssets" class="kpi-value">0</div>
+                <div class="kpi-caption">Rusak berat / tidak layak</div>
+              </div>
+            </div>
+
+            <div class="kpi-card" data-dash-jump="calibration" data-status-jump="Butuh Kalibrasi">
+              <div class="kpi-icon kpi-icon--amber">⏱️</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Kalibrasi Jatuh Tempo</div>
+                <div id="kpiNeedCalAssets" class="kpi-value">0</div>
+                <div class="kpi-caption">Mendekati / terlambat</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Attention Required Banner/Panel -->
+          <div id="attentionPanel" class="card attention-card">
+            <div class="card-header-row">
+              <div class="section-heading-with-badge">
+                <span class="alert-dot"></span>
+                <h3 class="section-title">Perlu Perhatian (Attention Required)</h3>
+              </div>
+              <span id="attentionCountBadge" class="badge badge-warning">0 Item</span>
+            </div>
+            <div id="attentionItemsList" class="attention-grid"></div>
+          </div>
+
+          <!-- Analytics Charts Grid -->
+          <div class="charts-grid">
+            <div class="card">
+              <div class="card-header-row">
+                <h3 class="card-title">Status Operasional &amp; Kesiapan Aset</h3>
+                <span id="readinessRateBadge" class="badge badge-success">0% Siap</span>
+              </div>
+              <div class="chart-box">
+                <canvas id="chartCondition"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header-row">
+                <h3 class="card-title">Distribusi Kategori Aset</h3>
+                <span class="caption-text">Berdasarkan Kategori</span>
+              </div>
+              <div class="chart-box">
+                <canvas id="chartCategory"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header-row">
+                <h3 class="card-title">Distribusi Kondisi Fisik Aset</h3>
+                <span class="caption-text">Baik / Cukup / Perhatian / Rusak</span>
+              </div>
+              <div class="chart-box">
+                <canvas id="chartPhysicalCondition"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header-row">
+                <h3 class="card-title">Jadwal Kalibrasi &amp; Pemeliharaan</h3>
+                <span class="caption-text">Status Kegiatan</span>
+              </div>
+              <div class="chart-box">
+                <canvas id="chartMaint"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Activity -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3 class="section-title">Aktivitas Terbaru</h3>
+              <button type="button" class="btn btn-link btn-sm" data-nav-target="audit">Lihat Semua &rarr;</button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal &amp; Waktu</th>
+                    <th>Pengguna</th>
+                    <th>Modul</th>
+                    <th>Keterangan</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboardActivityBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             MODUL 4A: DAFTAR ASET & INVENTARIS
+             ================================================================= -->
+        <section id="view-assets" class="page-view" aria-label="Daftar Aset dan Inventaris">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 id="assetsPageTitle" class="page-title">Daftar Aset Medis</h1>
+              <p class="page-subtitle">Kelola inventaris peralatan anestesi, pemindaian QR, dan status kalibrasi per ruangan</p>
+            </div>
+            <div class="action-buttons-row">
+              <button type="button" id="openQrScannerBtn" class="btn btn-outline">📷 Scan QR</button>
+              <button type="button" id="addAssetBtn" class="btn btn-primary">+ Tambah Aset</button>
+            </div>
+          </div>
+
+          <!-- Quick Location Filter -->
+          <div class="card quick-location-card">
+            <div class="quick-location-label">Filter Lokasi Cepat:</div>
+            <div id="quickLocationPills" class="quick-pills-row" role="tablist" aria-label="Filter lokasi cepat"></div>
+          </div>
+
+          <!-- Saved Filters + Search & Multi-Filter Toolbar -->
+          <div class="card filter-toolbar-card">
+            <div class="saved-filters-bar">
+              <span class="caption-text">Filter Tersimpan:</span>
+              <div id="savedFilterChips" class="saved-chips-row"></div>
+              <button type="button" id="saveCurrentFilterBtn" class="btn btn-ghost btn-xs">+ Simpan Filter Saat Ini</button>
+            </div>
+
+            <div class="filter-grid">
+              <div class="form-group">
+                <label for="filterAssetCode" class="form-label-sm">Kode Aset / No. Seri</label>
+                <input type="text" id="filterAssetCode" class="form-control form-control-sm" placeholder="Contoh: RSUA-ANE-OK1-001" />
+              </div>
+              <div class="form-group">
+                <label for="filterAssetName" class="form-label-sm">Nama Aset / Merk</label>
+                <input type="text" id="filterAssetName" class="form-control form-control-sm" placeholder="Contoh: Mesin Anestesi / Mindray" />
+              </div>
+              <div class="form-group">
+                <label for="filterCategory" class="form-label-sm">Kategori</label>
+                <select id="filterCategory" class="form-control form-control-sm">
+                  <option value="">Semua Kategori</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="filterCondition" class="form-label-sm">Kondisi Fisik</label>
+                <select id="filterCondition" class="form-control form-control-sm">
+                  <option value="">Semua Kondisi</option>
+                  <option value="Baik">Baik</option>
+                  <option value="Cukup Baik">Cukup Baik</option>
+                  <option value="Perlu Perhatian">Perlu Perhatian</option>
+                  <option value="Rusak">Rusak</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="filterStatus" class="form-label-sm">Status Operasional</label>
+                <select id="filterStatus" class="form-control form-control-sm">
+                  <option value="">Semua Status</option>
+                  <option value="Berfungsi">Berfungsi</option>
+                  <option value="Dalam Perbaikan">Dalam Perbaikan</option>
+                  <option value="Butuh Kalibrasi">Butuh Kalibrasi</option>
+                  <option value="Dipinjam">Dipinjam</option>
+                  <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="filterLocation" class="form-label-sm">Lokasi / Ruangan</label>
+                <select id="filterLocation" class="form-control form-control-sm">
+                  <option value="">Semua Lokasi</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="filter-actions-row">
+              <div id="inventorySummaryText" class="caption-text">Menampilkan 0 aset</div>
+              <div class="button-group-inline">
+                <select id="filterCalibration" class="form-control form-control-xs" aria-label="Filter status kalibrasi">
+                  <option value="">Semua Status Kalibrasi</option>
+                  <option value="Terkalibrasi">Terkalibrasi</option>
+                  <option value="Mendekati Jatuh Tempo">Mendekati Jatuh Tempo</option>
+                  <option value="Terlambat">Terlambat</option>
+                  <option value="Terjadwal">Terjadwal</option>
+                </select>
+                <button type="button" id="resetAssetFiltersBtn" class="btn btn-outline btn-sm">Reset Filter</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inventory Table Card -->
+          <div class="card">
+            <div id="inventoryLoadingState" class="state-box hidden">
+              <span class="spinner spinner--dark"></span>
+              <span>Memuat data inventaris aset...</span>
+            </div>
+
+            <div id="inventoryErrorState" class="alert-box alert-danger hidden"></div>
+
+            <div class="table-responsive">
+              <table class="data-table mobile-cards-table" id="assetsTable">
+                <thead>
+                  <tr>
+                    <th style="width:48px">No</th>
+                    <th class="sortable" data-sort="assetCode">Kode Aset ↕</th>
+                    <th class="sortable" data-sort="assetName">Nama Aset ↕</th>
+                    <th class="sortable" data-sort="category">Kategori ↕</th>
+                    <th class="sortable" data-sort="brandModel">Merek / Tipe ↕</th>
+                    <th class="sortable" data-sort="condition">Kondisi ↕</th>
+                    <th class="sortable" data-sort="status">Status Operasional ↕</th>
+                    <th class="sortable" data-sort="location">Lokasi ↕</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="assetsTableBody"></tbody>
+              </table>
+            </div>
+
+            <div id="inventoryEmptyState" class="empty-state hidden">
+              <div class="empty-icon">🗂️</div>
+              <div class="empty-title">Tidak ada data aset yang sesuai</div>
+              <p class="empty-desc">Coba ubah atau reset filter pencarian, atau tambahkan aset baru.</p>
+              <button type="button" id="emptyAddAssetBtn" class="btn btn-primary btn-sm">+ Tambah Aset</button>
+            </div>
+
+            <div class="pagination-bar">
+              <div id="paginationInfo" class="caption-text">Halaman 1 dari 1</div>
+              <div class="pagination-controls">
+                <select id="pageSizeSelect" class="form-control form-control-xs" aria-label="Jumlah baris per halaman">
+                  <option value="5">5 / hal</option>
+                  <option value="10" selected>10 / hal</option>
+                  <option value="20">20 / hal</option>
+                  <option value="50">50 / hal</option>
+                </select>
+                <button type="button" id="prevPageBtn" class="btn btn-outline btn-xs">&laquo; Prev</button>
+                <div id="pageNumbersContainer" class="page-numbers"></div>
+                <button type="button" id="nextPageBtn" class="btn btn-outline btn-xs">Next &raquo;</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             MODUL 5: FORM TAMBAH / EDIT ASET
+             ================================================================= -->
+        <section id="view-asset-form" class="page-view" aria-label="Form Tambah atau Edit Aset">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 id="assetFormTitle" class="page-title">Tambah Aset Medis</h1>
+              <p class="page-subtitle">Lengkapi data inventaris peralatan sesuai struktur database Instalasi Anestesi RSUA</p>
+            </div>
+            <button type="button" id="cancelAssetFormTopBtn" class="btn btn-outline">&larr; Kembali ke Daftar</button>
+          </div>
+
+          <div id="assetFormErrorBox" class="alert-box alert-danger hidden" role="alert"></div>
+
+          <form id="assetForm" class="card asset-form-card" novalidate>
+            <input type="hidden" id="formAssetId" name="id" />
+
+            <div class="form-sections-grid">
+              <!-- A. Informasi Dasar -->
+              <fieldset class="form-section-box">
+                <legend class="form-section-title">A. Informasi Dasar</legend>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="formAssetCode" class="form-label">Kode Aset <span class="req">*</span></label>
+                    <input type="text" id="formAssetCode" name="assetCode" class="form-control" placeholder="Contoh: RSUA-ANE-OK1-001" required />
+                    <div id="err-formAssetCode" class="field-error hidden"></div>
+                  </div>
+                  <div class="form-group">
+                    <label for="formCategory" class="form-label">Kategori <span class="req">*</span></label>
+                    <select id="formCategory" name="category" class="form-control" required></select>
+                    <div id="err-formCategory" class="field-error hidden"></div>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="formAssetName" class="form-label">Nama Aset <span class="req">*</span></label>
+                  <input type="text" id="formAssetName" name="assetName" class="form-control" placeholder="Contoh: Mesin Anestesi Workstation" required />
+                  <div id="err-formAssetName" class="field-error hidden"></div>
+                </div>
+                <div class="form-group">
+                  <label for="formBrandModel" class="form-label">Merek / Tipe Model</label>
+                  <input type="text" id="formBrandModel" name="brandModel" class="form-control" placeholder="Contoh: Mindray / Wato EX-65" />
+                </div>
+              </fieldset>
+
+              <!-- B. Informasi Teknis & Perolehan -->
+              <fieldset class="form-section-box">
+                <legend class="form-section-title">B. Informasi Teknis &amp; Perolehan</legend>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="formSerialNumber" class="form-label">Nomor Seri</label>
+                    <input type="text" id="formSerialNumber" name="serialNumber" class="form-control" placeholder="Contoh: SN-MR-202401" />
+                  </div>
+                  <div class="form-group">
+                    <label for="formPurchaseDate" class="form-label">Tanggal Pembelian</label>
+                    <input type="date" id="formPurchaseDate" name="purchaseDate" class="form-control" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="formPurchasePrice" class="form-label">Nilai Perolehan (Rp)</label>
+                    <input type="number" id="formPurchasePrice" name="purchasePrice" class="form-control" min="0" step="1" placeholder="0" />
+                  </div>
+                  <div class="form-group">
+                    <label for="formVendor" class="form-label">Penyedia / Vendor</label>
+                    <input type="text" id="formVendor" name="vendor" class="form-control" placeholder="Nama distributor / vendor" />
+                  </div>
+                </div>
+              </fieldset>
+
+              <!-- C. Informasi Lokasi & Kepemilikan -->
+              <fieldset class="form-section-box">
+                <legend class="form-section-title">C. Informasi Lokasi &amp; Kepemilikan</legend>
+                <div class="form-group">
+                  <label for="formUnitOwnerDisplay" class="form-label">Unit Pemilik</label>
+                  <input type="text" id="formUnitOwnerDisplay" class="form-control" value="Instalasi Anestesi &amp; Terapi Intensif — RSUA" readonly />
+                </div>
+                <div class="form-group">
+                  <label for="formLocation" class="form-label">Lokasi Ruangan <span class="req">*</span></label>
+                  <select id="formLocation" name="location" class="form-control" required></select>
+                  <div id="err-formLocation" class="field-error hidden"></div>
+                </div>
+              </fieldset>
+
+              <!-- D. Informasi Operasional -->
+              <fieldset class="form-section-box">
+                <legend class="form-section-title">D. Informasi Operasional</legend>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="formCondition" class="form-label">Kondisi Fisik</label>
+                    <select id="formCondition" name="condition" class="form-control">
+                      <option value="Baik">Baik</option>
+                      <option value="Cukup Baik">Cukup Baik</option>
+                      <option value="Perlu Perhatian">Perlu Perhatian</option>
+                      <option value="Rusak">Rusak</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="formStatus" class="form-label">Status Operasional <span class="req">*</span></label>
+                    <select id="formStatus" name="status" class="form-control" required>
+                      <option value="Berfungsi">Berfungsi</option>
+                      <option value="Dalam Perbaikan">Dalam Perbaikan</option>
+                      <option value="Butuh Kalibrasi">Butuh Kalibrasi</option>
+                      <option value="Dipinjam">Dipinjam</option>
+                      <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+                    </select>
+                    <div id="err-formStatus" class="field-error hidden"></div>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="formNotes" class="form-label">Keterangan / Spesifikasi Tambahan</label>
+                  <textarea id="formNotes" name="notes" rows="2" class="form-control" placeholder="Kelengkapan vaporizer, aksesoris, atau catatan operasional"></textarea>
+                </div>
+              </fieldset>
+
+              <!-- E. Informasi Kalibrasi -->
+              <fieldset class="form-section-box">
+                <legend class="form-section-title">E. Informasi Kalibrasi</legend>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="formLastCalibration" class="form-label">Tanggal Kalibrasi Terakhir</label>
+                    <input type="date" id="formLastCalibration" name="lastCalibration" class="form-control" />
+                  </div>
+                  <div class="form-group">
+                    <label for="formNextCalibration" class="form-label">Tanggal Kalibrasi Berikutnya</label>
+                    <input type="date" id="formNextCalibration" name="nextCalibration" class="form-control" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="formCalibrationStatus" class="form-label">Status Kalibrasi</label>
+                  <select id="formCalibrationStatus" name="calibrationStatus" class="form-control">
+                    <option value="Terjadwal">Terjadwal</option>
+                    <option value="Terkalibrasi">Terkalibrasi</option>
+                    <option value="Mendekati Jatuh Tempo">Mendekati Jatuh Tempo</option>
+                    <option value="Terlambat">Terlambat</option>
+                  </select>
+                </div>
+              </fieldset>
+
+              <!-- F. Foto dan Dokumen -->
+              <fieldset class="form-section-box">
+                <legend class="form-section-title">F. Foto dan Dokumen Pendukung</legend>
+                <div class="form-group">
+                  <label for="formPhotoFile" class="form-label">Foto Aset (JPG/PNG/WEBP)</label>
+                  <input type="file" id="formPhotoFile" accept="image/*" class="form-control" />
+                  <input type="hidden" id="formPhotoUrl" name="photoUrl" />
+                  <div id="formPhotoPreviewWrap" class="photo-preview-wrap hidden">
+                    <img id="formPhotoPreview" alt="Preview foto aset" class="photo-preview-img" />
+                    <button type="button" id="clearPhotoBtn" class="btn btn-ghost btn-xs text-danger">Hapus Foto</button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="formDocFile" class="form-label">Dokumen (Manual / Sertifikat Kalibrasi)</label>
+                  <input type="file" id="formDocFile" class="form-control" />
+                  <input type="hidden" id="formDocName" name="docName" />
+                  <div id="formDocNameDisplay" class="caption-text mt-1"></div>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="form-footer-actions">
+              <button type="button" id="cancelAssetFormBtn" class="btn btn-outline">Batal</button>
+              <button type="submit" id="saveAssetBtn" class="btn btn-primary">
+                <span id="saveAssetSpinner" class="spinner hidden"></span>
+                <span id="saveAssetBtnText">Simpan Aset</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- =================================================================
+             MODUL 4B: DETAIL ASET LENGKAP (8 KELOMPOK INFORMASI)
+             ================================================================= -->
+        <section id="view-asset-detail" class="page-view" aria-label="Detail Aset">
+          <div class="page-toolbar-row">
+            <button type="button" id="backFromDetailBtn" class="btn btn-outline">&larr; Kembali ke Daftar Aset</button>
+            <div class="action-buttons-row">
+              <button type="button" id="detailEditBtn" class="btn btn-primary">✏️ Edit Aset</button>
+            </div>
+          </div>
+
+          <div id="assetDetailContainer" class="detail-layout"></div>
+        </section>
+
+        <!-- =================================================================
+             MODUL 6: PEMELIHARAAN & KALIBRASI
+             ================================================================= -->
+        <section id="view-asset-reports" class="page-view" aria-label="Pelaporan Kerusakan">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 class="page-title">Pelaporan Kerusakan</h1>
+              <p class="page-subtitle">Rekap laporan kerusakan &amp; perpindahan lokasi dari publik (scan QR) maupun petugas</p>
+            </div>
+          </div>
+
+          <div class="kpi-grid kpi-grid--4">
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon--danger">🆕</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Laporan Baru</div>
+                <div id="repKpiNew" class="kpi-value">0</div>
+                <div class="kpi-caption">Menunggu verifikasi</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon--warning">🔧</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Diproses</div>
+                <div id="repKpiProcessing" class="kpi-value">0</div>
+                <div class="kpi-caption">Tindak lanjut berjalan</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon--success">✔️</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Selesai</div>
+                <div id="repKpiDone" class="kpi-value">0</div>
+                <div class="kpi-caption">Sudah ditangani</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon--accent">📱</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Dari Publik (QR)</div>
+                <div id="repKpiPublic" class="kpi-value">0</div>
+                <div class="kpi-caption">Tanpa login</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="padding-bottom:10px">
+            <div class="tabs-bar" role="tablist" style="margin-bottom:0;border-bottom:0">
+              <button type="button" class="tab-btn active" data-rep-tab="all">Semua</button>
+              <button type="button" class="tab-btn" data-rep-tab="Baru">Baru</button>
+              <button type="button" class="tab-btn" data-rep-tab="Diproses">Diproses</button>
+              <button type="button" class="tab-btn" data-rep-tab="Selesai">Selesai</button>
+              <button type="button" class="tab-btn" data-rep-tab="Ditolak">Ditolak</button>
+            </div>
+          </div>
+
+          <div class="card filter-toolbar-card">
+            <div class="filter-grid filter-grid--4">
+              <div class="form-group">
+                <label for="repFilterSearch" class="form-label-sm">Cari Kode / Nama Aset</label>
+                <input type="text" id="repFilterSearch" class="form-control form-control-sm" placeholder="Ketik kode atau nama alat..." />
+              </div>
+              <div class="form-group">
+                <label for="repFilterType" class="form-label-sm">Jenis Laporan</label>
+                <select id="repFilterType" class="form-control form-control-sm">
+                  <option value="">Semua Jenis</option>
+                  <option value="Kerusakan">Kerusakan</option>
+                  <option value="Perpindahan Lokasi">Perpindahan Lokasi</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="repFilterSource" class="form-label-sm">Sumber</label>
+                <select id="repFilterSource" class="form-control form-control-sm">
+                  <option value="">Semua Sumber</option>
+                  <option value="Publik-QR">Publik (Scan QR)</option>
+                  <option value="Internal-Petugas">Petugas (Login)</option>
+                </select>
+              </div>
+              
+            </div>
+            <div class="filter-actions-row">
+              <span id="repCountLabel" class="caption-text">0 laporan</span>
+              <button type="button" id="resetRepFiltersBtn" class="btn btn-outline btn-sm">Reset Filter</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table mobile-cards-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Aset</th>
+                    <th>Jenis</th>
+                    
+                    <th>Deskripsi</th>
+                    <th>Pelapor</th>
+                    <th>Sumber</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="repTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-maintenance" class="page-view" aria-label="Pemeliharaan dan Kalibrasi">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 id="maintPageTitle" class="page-title">Pemeliharaan &amp; Kalibrasi</h1>
+              <p class="page-subtitle">Monitoring jadwal kalibrasi berkala dan riwayat pemeliharaan peralatan anestesi</p>
+            </div>
+            <button type="button" id="openMaintModalBtn" class="btn btn-primary">+ Catat Kegiatan</button>
+          </div>
+
+          <div class="kpi-grid kpi-grid--4">
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon--warning">⏳</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Menunggu Kalibrasi</div>
+                <div id="maintKpiWaitingCal" class="kpi-value">0</div>
+                <div class="kpi-caption">Terjadwal &amp; tertunda</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon--danger">⚠️</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Mendekati Jatuh Tempo</div>
+                <div id="maintKpiDueSoon" class="kpi-value">0</div>
+                <div class="kpi-caption">Dalam ambang peringatan</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon--accent">🛠️</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Pemeliharaan Aktif</div>
+                <div id="maintKpiActive" class="kpi-value">0</div>
+                <div class="kpi-caption">Sedang dikerjakan</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon--success">✔️</div>
+              <div class="kpi-body">
+                <div class="kpi-label">Selesai</div>
+                <div id="maintKpiCompleted" class="kpi-value">0</div>
+                <div class="kpi-caption">Tercatat rampung</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab Pemeliharaan vs Kalibrasi -->
+          <div class="card" style="padding-bottom:10px">
+            <div class="tabs-bar" role="tablist" style="margin-bottom:0;border-bottom:0">
+              <button type="button" class="tab-btn active" data-maint-tab="all">Semua Kegiatan</button>
+              <button type="button" class="tab-btn" data-maint-tab="Maintenance">🛠️ Pemeliharaan</button>
+              <button type="button" class="tab-btn" data-maint-tab="Kalibrasi">📏 Kalibrasi</button>
+            </div>
+          </div>
+
+          <div class="card filter-toolbar-card">
+            <div class="filter-grid filter-grid--4">
+              <div class="form-group">
+                <label for="maintFilterSearch" class="form-label-sm">Cari Kode / Nama Aset</label>
+                <input type="text" id="maintFilterSearch" class="form-control form-control-sm" placeholder="Ketik kode atau nama alat..." />
+              </div>
+              <div class="form-group">
+                <label for="maintFilterPeriod" class="form-label-sm">Periode (Bulan/Tahun)</label>
+                <input type="month" id="maintFilterPeriod" class="form-control form-control-sm" />
+              </div>
+              <div class="form-group">
+                <label for="maintFilterLocation" class="form-label-sm">Lokasi</label>
+                <select id="maintFilterLocation" class="form-control form-control-sm">
+                  <option value="">Semua Lokasi</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="maintFilterStatus" class="form-label-sm">Status</label>
+                <select id="maintFilterStatus" class="form-control form-control-sm">
+                  <option value="">Semua Status</option>
+                  <option value="Terjadwal">Terjadwal</option>
+                  <option value="Pending">Pending</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Selesai">Selesai</option>
+                  <option value="Terlambat">Terlambat</option>
+                </select>
+              </div>
+            </div>
+            <div class="filter-actions-row">
+              <span id="maintCountLabel" class="caption-text">0 kegiatan</span>
+              <div class="button-group-inline">
+                <select id="maintFilterType" class="form-control form-control-xs" aria-label="Filter jenis kegiatan">
+                  <option value="">Semua Jenis</option>
+                  <option value="Kalibrasi">Kalibrasi</option>
+                  <option value="Maintenance">Maintenance</option>
+                </select>
+                <button type="button" id="resetMaintFiltersBtn" class="btn btn-outline btn-sm">Reset Filter</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table mobile-cards-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Kode Aset</th>
+                    <th>Nama Aset</th>
+                    <th>Jenis Kegiatan</th>
+                    <th>Petugas / PJ</th>
+                    <th>Status / Hasil</th>
+                    <th>Keterangan</th>
+                    <th>Ubah Status</th>
+                  </tr>
+                </thead>
+                <tbody id="maintTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             OPERASIONAL: MUTASI & PEMINJAMAN
+             ================================================================= -->
+        <section id="view-mutations" class="page-view" aria-label="Mutasi dan Peminjaman">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 id="mutLoanPageTitle" class="page-title">Mutasi &amp; Peminjaman</h1>
+              <p class="page-subtitle">Riwayat perpindahan lokasi tetap dan peminjaman alat anestesi antar ruangan</p>
+            </div>
+            <div class="action-buttons-row">
+              <button type="button" id="openMutationModalBtn" class="btn btn-primary">+ Buat Mutasi</button>
+              <button type="button" id="openLoanModalBtn" class="btn btn-outline">+ Buat Peminjaman</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="tabs-bar" role="tablist">
+              <button type="button" class="tab-btn active" data-ops-tab="mutations">Riwayat Mutasi</button>
+              <button type="button" class="tab-btn" data-ops-tab="loans">Riwayat Peminjaman</button>
+            </div>
+
+            <div id="tabMutationsPanel" class="tab-panel active">
+              <div class="table-responsive">
+                <table class="data-table mobile-cards-table">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Kode Aset</th>
+                      <th>Nama Aset</th>
+                      <th>Lokasi Asal</th>
+                      <th>Lokasi Tujuan</th>
+                      <th>Petugas</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mutationsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="tabLoansPanel" class="tab-panel">
+              <div class="table-responsive">
+                <table class="data-table mobile-cards-table">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Kode Aset</th>
+                      <th>Nama Aset</th>
+                      <th>Lokasi Asal</th>
+                      <th>Lokasi Tujuan</th>
+                      <th>Peminjam</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="loansTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             ADMINISTRASI: MIGRASI DATA & LAPORAN
+             ================================================================= -->
+        <section id="view-migration" class="page-view" aria-label="Migrasi Data dan Laporan">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 id="migReportPageTitle" class="page-title">Migrasi Data &amp; Laporan</h1>
+              <p class="page-subtitle">Impor massal data aset (.xlsx, .xls, .csv) dengan validasi bertahap serta ekspor laporan inventaris</p>
+            </div>
+            <div class="action-buttons-row">
+              <button type="button" id="downloadTemplateBtn" class="btn btn-ghost btn-sm">📄 Template Excel</button>
+              <button type="button" id="exportExcelBtn" class="btn btn-outline">📊 Export Excel</button>
+              <button type="button" id="exportPdfBtn" class="btn btn-outline">📑 Export PDF</button>
+              <button type="button" id="printReportBtn" class="btn btn-primary">🖨️ Print Preview</button>
+            </div>
+          </div>
+
+          <div class="migration-top-grid">
+            <div class="card">
+              <h3 class="card-title mb-3">Unggah Berkas Migrasi Aset</h3>
+              <div id="dropzoneArea" class="dropzone-area" tabindex="0" role="button" aria-label="Area unggah file migrasi">
+                <div class="dropzone-icon">☁️⬆️</div>
+                <div class="dropzone-title">Drag and drop file di sini atau <span class="link-accent">pilih file</span></div>
+                <div class="caption-text">Format didukung: .xlsx, .xls, .csv (Kolom wajib: Kode Aset, Nama Aset)</div>
+                <input type="file" id="migrationFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+              </div>
+
+              <div id="selectedFileInfo" class="selected-file-box hidden">
+                <div>
+                  <div id="selectedFileName" class="font-semibold"></div>
+                  <div id="selectedFileSize" class="caption-text"></div>
+                </div>
+                <button type="button" id="processMigrationBtn" class="btn btn-primary btn-sm">Proses Migrasi</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title mb-3">Status Proses Migrasi</h3>
+              <ul id="migrationStepsList" class="pipeline-list">
+                <li class="pipeline-step" data-step="upload"><span class="step-dot"></span><span>1. Upload Berkas</span><span class="step-state">Menunggu</span></li>
+                <li class="pipeline-step" data-step="format"><span class="step-dot"></span><span>2. Validasi Format</span><span class="step-state">Menunggu</span></li>
+                <li class="pipeline-step" data-step="columns"><span class="step-dot"></span><span>3. Validasi Kolom</span><span class="step-state">Menunggu</span></li>
+                <li class="pipeline-step" data-step="records"><span class="step-dot"></span><span>4. Validasi Record</span><span class="step-state">Menunggu</span></li>
+                <li class="pipeline-step" data-step="import"><span class="step-dot"></span><span>5. Import Database &amp; Hasil</span><span class="step-state">Menunggu</span></li>
+              </ul>
+              <div id="migrationResultSummary" class="alert-box alert-info hidden mt-3"></div>
+            </div>
+          </div>
+
+          <div class="card mt-4">
+            <h3 class="section-title mb-3">Riwayat Migrasi</h3>
+            <div class="table-responsive">
+              <table class="data-table mobile-cards-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nama File</th>
+                    <th>Jumlah Record</th>
+                    <th>Operator</th>
+                    <th>Status</th>
+                    <th>Ringkasan</th>
+                  </tr>
+                </thead>
+                <tbody id="migrationHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="reportPrintableSection" class="card mt-4">
+            <div class="card-header-row">
+              <div>
+                <h3 class="section-title">Rekapitulasi Laporan Inventaris Aset Anestesi</h3>
+                <p id="reportMetaInfo" class="caption-text">RS Universitas Airlangga — Instalasi Anestesi</p>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table mobile-cards-table">
+                <thead>
+                  <tr>
+                    <th>Kode Aset</th>
+                    <th>Nama Aset</th>
+                    <th>Kategori</th>
+                    <th>Lokasi</th>
+                    <th>Kondisi</th>
+                    <th>Status</th>
+                    <th>Kalibrasi Berikutnya</th>
+                  </tr>
+                </thead>
+                <tbody id="reportTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             KATEGORI, LOKASI, AUDIT TRAIL
+             ================================================================= -->
+        <section id="view-categories" class="page-view" aria-label="Kategori Aset">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 class="page-title">Kategori Aset</h1>
+              <p class="page-subtitle">Ringkasan distribusi peralatan anestesi berdasarkan kategori klinis</p>
+            </div>
+          </div>
+          <div id="categoriesCardsGrid" class="summary-cards-grid"></div>
+        </section>
+
+        <section id="view-locations" class="page-view" aria-label="Lokasi dan Ruangan">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 class="page-title">Lokasi / Ruangan</h1>
+              <p class="page-subtitle">Sebaran aset per kamar operasi (OK), ICU, PACU, Poliklinik, dan Gudang Alkes</p>
+            </div>
+            <button type="button" id="addLocationQuickBtn" class="btn btn-primary btn-sm">+ Tambah Ruangan</button>
+          </div>
+          <div id="locationsCardsGrid" class="summary-cards-grid"></div>
+        </section>
+
+        <section id="view-audit" class="page-view" aria-label="Audit Trail">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 class="page-title">Audit Trail</h1>
+              <p class="page-subtitle">Log aktivitas operasional dan perubahan data pada AAMS RSUA 4.0</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table mobile-cards-table">
+                <thead>
+                  <tr>
+                    <th>Waktu</th>
+                    <th>Pengguna</th>
+                    <th>Modul</th>
+                    <th>Aksi</th>
+                    <th>Detail</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             MODUL 7: MANAJEMEN PENGGUNA & PENGATURAN
+             ================================================================= -->
+        <section id="view-users" class="page-view" aria-label="Manajemen Pengguna">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 class="page-title">Manajemen Pengguna</h1>
+              <p class="page-subtitle">Kelola akun petugas, peran (role), status aktif, dan reset kata sandi</p>
+            </div>
+          </div>
+          <div class="two-col-layout">
+            <div class="card">
+              <h3 class="card-title mb-3">Tambah Pengguna Baru</h3>
+              <form id="addUserForm">
+                <div class="form-group">
+                  <label for="newUserName" class="form-label">Nama Lengkap <span class="req">*</span></label>
+                  <input type="text" id="newUserName" class="form-control" required placeholder="Contoh: dr. Budi Santoso, Sp.An" />
+                </div>
+                <div class="form-group">
+                  <label for="newUserEmail" class="form-label">Username / Email <span class="req">*</span></label>
+                  <input type="text" autocomplete="off" id="newUserEmail" class="form-control" required placeholder="budi.anestesi@rsua.ac.id" />
+                </div>
+                <div class="form-group">
+                  <label for="newUserRole" class="form-label">Peran (Role)</label>
+                  <select id="newUserRole" class="form-control">
+                    <option value="PJR">Penanggung Jawab Ruangan</option><option value="NIC">Nurse in Charge</option><option value="PERAWAT">Perawat Pelaksana</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="newUserPassword" class="form-label">Password Awal</label>
+                  <input type="password" maxlength="72" id="newUserPassword" class="form-control" required minlength="8" placeholder="Minimal 8 karakter" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Simpan Pengguna</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header-row">
+                <h3 class="card-title">Daftar Pengguna Terdaftar</h3>
+                <span id="usersCountBadge" class="badge badge-info">0 Pengguna</span>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table mobile-cards-table">
+                  <thead>
+                    <tr>
+                      <th>No</th>
+                      <th>Nama</th>
+                      <th>Username</th>
+                      <th>Peran</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="usersTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-settings" class="page-view" aria-label="Pengaturan">
+          <div class="page-toolbar-row">
+            <div>
+              <h1 class="page-title">Pengaturan Sistem</h1>
+              <p class="page-subtitle">Konfigurasi identitas rumah sakit, unit instalasi, ambang peringatan kalibrasi, dan daftar ruangan</p>
+            </div>
+          </div>
+          <div class="card max-w-700">
+            <form id="settingsForm">
+              <div class="form-group">
+                <label for="setHospitalName" class="form-label">Nama Rumah Sakit</label>
+                <input type="text" id="setHospitalName" class="form-control" value="Rumah Sakit Universitas Airlangga" />
+              </div>
+              <div class="form-group">
+                <label for="setDepartmentName" class="form-label">Unit / Instalasi</label>
+                <input type="text" id="setDepartmentName" class="form-control" value="Instalasi Anestesi &amp; Terapi Intensif" />
+              </div>
+              <div class="form-group">
+                <label for="setCalAlertDays" class="form-label">Ambang Peringatan Jatuh Tempo Kalibrasi (Hari)</label>
+                <input type="number" id="setCalAlertDays" class="form-control" min="1" max="180" value="30" />
+              </div>
+              <div class="form-group">
+                <label for="setLocationsList" class="form-label">Daftar Lokasi / Ruangan (Pisahkan dengan koma)</label>
+                <textarea id="setLocationsList" rows="3" class="form-control"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODALS
+       ===================================================================== -->
+  <!-- MODAL: EDIT PENGGUNA -->
+  <div id="editUserModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editUserModalTitle">
+    <div class="modal-card" style="max-width:460px">
+      <div class="modal-header">
+        <h3 id="editUserModalTitle" class="modal-title">Edit Pengguna &amp; Hak Akses</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="editUserModal">&times;</button>
+      </div>
+      <form id="editUserForm" class="modal-body">
+        <input type="hidden" id="editUserId" />
+        <div class="form-group">
+          <label for="editUserUsername" class="form-label">Username / Email</label>
+          <input type="text" id="editUserUsername" class="form-control" readonly />
+        </div>
+        <div class="form-group">
+          <label for="editUserName" class="form-label">Nama Lengkap <span class="req">*</span></label>
+          <input type="text" id="editUserName" class="form-control" required />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="editUserRole" class="form-label">Peran (Role)</label>
+            <select id="editUserRole" class="form-control">
+              <option value="SUPER_ADMIN">Super Administrator</option><option value="PJR">Penanggung Jawab Ruangan</option><option value="NIC">Nurse in Charge</option><option value="PERAWAT">Perawat Pelaksana</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editUserActive" class="form-label">Status Akun</label>
+            <select id="editUserActive" class="form-control">
+              <option value="Aktif">Aktif</option>
+              <option value="Nonaktif">Nonaktif</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editUserPassword" class="form-label">Reset Password Baru (Opsional)</label>
+          <input type="password" minlength="8" maxlength="72" id="editUserPassword" class="form-control" placeholder="Kosongkan jika tidak mengubah password" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="editUserModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KALIBRASI / MAINTENANCE -->
+  <div id="maintModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="maintModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="maintModalTitle" class="modal-title">Catat Pemeliharaan / Kalibrasi</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="maintModal">&times;</button>
+      </div>
+      <form id="maintForm" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="maintAssetCode" class="form-label">Kode Aset <span class="req">*</span></label>
+            <input type="text" id="maintAssetCode" list="assetCodeDatalist" class="form-control" required placeholder="Pilih atau ketik kode aset" />
+            <datalist id="assetCodeDatalist"></datalist>
+          </div>
+          <div class="form-group">
+            <label for="maintActivityType" class="form-label">Jenis Kegiatan <span class="req">*</span></label>
+            <select id="maintActivityType" class="form-control" required>
+              <option value="Kalibrasi">Kalibrasi</option>
+              <option value="Maintenance">Maintenance</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="maintScheduleDate" class="form-label">Tanggal Kegiatan <span class="req">*</span></label>
+            <input type="date" id="maintScheduleDate" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label for="maintStatus" class="form-label">Status / Hasil</label>
+            <select id="maintStatus" class="form-control">
+              <option value="Terjadwal">Terjadwal</option>
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Selesai">Selesai</option>
+              <option value="Terlambat">Terlambat</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="maintPic" class="form-label">Petugas / Lembaga Pelaksana</label>
+          <input type="text" id="maintPic" class="form-control" placeholder="Nama teknisi elektromedis / BPFK / lembaga kalibrasi" />
+        </div>
+        <div class="form-group">
+          <label for="maintNotes" class="form-label">Deskripsi Tindakan / Keterangan</label>
+          <textarea id="maintNotes" rows="2" class="form-control" placeholder="Hasil pemeriksaan, nomor sertifikat kalibrasi, atau tindakan perbaikan"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="maintModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Catatan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MUTASI / PEMINJAMAN -->
+  <div id="opsTransModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="opsTransModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="opsTransModalTitle" class="modal-title">Buat Mutasi Aset</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="opsTransModal">&times;</button>
+      </div>
+      <form id="opsTransForm" class="modal-body">
+        <input type="hidden" id="opsTransMode" value="mutation" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="opsAssetCode" class="form-label">Kode Aset <span class="req">*</span></label>
+            <input type="text" id="opsAssetCode" list="assetCodeDatalist" class="form-control" required placeholder="Ketik atau pilih kode aset" />
+          </div>
+          <div class="form-group">
+            <label for="opsDate" class="form-label">Tanggal <span class="req">*</span></label>
+            <input type="date" id="opsDate" class="form-control" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="opsFromLocation" class="form-label">Lokasi Asal</label>
+            <input type="text" id="opsFromLocation" class="form-control" readonly />
+          </div>
+          <div class="form-group">
+            <label for="opsToLocation" class="form-label">Lokasi Tujuan <span class="req">*</span></label>
+            <select id="opsToLocation" class="form-control" required></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label id="opsActorLabel" for="opsActorName" class="form-label">Petugas <span class="req">*</span></label>
+          <input type="text" id="opsActorName" class="form-control" required placeholder="Nama petugas / peminjam" />
+        </div>
+        <div class="form-group">
+          <label for="opsNotes" class="form-label">Keterangan</label>
+          <textarea id="opsNotes" rows="2" class="form-control" placeholder="Keperluan mutasi atau peminjaman alat"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="opsTransModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: QR SCANNER -->
+  <div id="qrScannerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qrScannerTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="qrScannerTitle" class="modal-title">Scan QR Code Aset</h3>
+        <button type="button" class="modal-close-btn" id="closeQrScannerBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="qr-video-box">
+          <video id="qrVideo" playsinline muted class="qr-video"></video>
+          <canvas id="qrCanvas" class="hidden"></canvas>
+        </div>
+        <p id="qrScannerStatus" class="caption-text mt-2">Arahkan kamera ke QR Code aset atau masukkan kode aset secara manual di bawah.</p>
+        <div class="form-group mt-3">
+          <label for="manualQrCodeInput" class="form-label">Kode Aset Manual</label>
+          <div class="input-group-row">
+            <input type="text" id="manualQrCodeInput" class="form-control" placeholder="Contoh: RSUA-ANE-OK1-001 atau AST-001" />
+            <button type="button" id="findByQrCodeBtn" class="btn btn-primary">Cari Aset</button>
+            <button type="button" id="findAndReportQrBtn" class="btn btn-danger">Cari &amp; Lapor</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PELAPORAN PUBLIK (TANPA LOGIN, HASIL SCAN QR) -->
+  <div id="publicReportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="publicReportModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="publicReportModalTitle" class="modal-title">Laporkan Kerusakan</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="publicReportModal">&times;</button>
+      </div>
+      <form id="publicReportForm" class="modal-body">
+        <input type="hidden" id="pubReportAssetId" />
+        <input type="hidden" id="pubReportType" value="Kerusakan" />
+        <div class="form-group">
+          <label for="pubReportAssetCode" class="form-label">Kode &amp; Nama Aset</label>
+          <input type="text" id="pubReportAssetCode" class="form-control" readonly />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="pubReporterName" class="form-label">Nama Anda <span class="req">*</span></label>
+            <input type="text" id="pubReporterName" class="form-control" required placeholder="Nama lengkap" />
+          </div>
+          <div class="form-group">
+            <label for="pubReporterUnit" class="form-label">Unit Kerja <span class="req">*</span></label>
+            <input type="text" id="pubReporterUnit" class="form-control" required placeholder="Nama unit / ruangan" />
+          </div>
+        </div>
+        <div id="pubReportDamageFields">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="pubReportCategory" class="form-label">Kategori Kendala <span class="req">*</span></label>
+              <select id="pubReportCategory" class="form-control">
+                <option value="Gangguan Fungsi">Gangguan Fungsi / Error</option>
+                <option value="Butuh Kalibrasi">Butuh Kalibrasi / Akurasi</option>
+                <option value="Aksesoris / Sensor">Aksesoris / Kabel / Sensor</option>
+                <option value="Daya / Baterai">Daya / Baterai</option>
+                <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+              </select>
+            </div>
+            
+          </div>
+        </div>
+        <div id="pubReportLocationField" class="form-group hidden">
+          <label for="pubReportLocation" class="form-label">Lokasi Saat Ini Ditemukan <span class="req">*</span></label>
+          <select id="pubReportLocation" class="form-control"></select>
+        </div>
+        <div class="form-group">
+          <label for="pubReportDescription" class="form-label">Deskripsi <span class="req">*</span></label>
+          <textarea id="pubReportDescription" class="form-control" rows="3" required placeholder="Jelaskan kondisi/gejala yang Anda lihat atau temukan..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="publicReportModal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="submitPublicReportBtn">Kirim Laporan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PELAPORAN KENDALA ASET (QR / DETAIL) -->
+  <div id="assetReportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="assetReportModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="assetReportModalTitle" class="modal-title">Laporkan Kendala / Kondisi Aset</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="assetReportModal">&times;</button>
+      </div>
+      <form id="assetReportForm" class="modal-body">
+        <input type="hidden" id="reportAssetId" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="reportAssetCode" class="form-label">Kode &amp; Nama Aset</label>
+            <input type="text" id="reportAssetCode" class="form-control" readonly />
+          </div>
+          <div class="form-group">
+            <label for="reportLocation" class="form-label">Lokasi Saat Ditemukan</label>
+            <select id="reportLocation" class="form-control"></select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="reportCategory" class="form-label">Kategori Kendala <span class="req">*</span></label>
+            <select id="reportCategory" class="form-control" required>
+              <option value="Gangguan Fungsi">Gangguan Fungsi / Error</option>
+              <option value="Butuh Kalibrasi">Butuh Kalibrasi / Akurasi</option>
+              <option value="Aksesoris / Sensor">Aksesoris / Kabel / Sensor</option>
+              <option value="Daya / Baterai">Daya / Baterai</option>
+              <option value="Rusak Berat">Rusak Berat</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Diarsipkan">Diarsipkan</option>
+            </select>
+          </div>
+          
+        </div>
+        <div class="form-group">
+          <label for="reportDescription" class="form-label">Deskripsi Kondisi / Gejala <span class="req">*</span></label>
+          <textarea id="reportDescription" class="form-control" rows="3" required placeholder="Contoh: Layar berkedip saat mode ventilasi, alarm tekanan berbunyi terus..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="reportAutoMaint" checked />
+            <span>Otomatis buat jadwal tindak lanjut di modul Pemeliharaan &amp; Kalibrasi</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="assetReportModal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="submitReportBtn">Kirim Laporan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KONFIRMASI -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-card" style="max-width:420px">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle" class="modal-title">Konfirmasi</h3>
+        <button type="button" class="modal-close-btn" id="confirmCloseBtn" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMsg"></p>
+        <div class="modal-footer mt-3">
+          <button type="button" class="btn btn-outline" id="confirmCancelBtn">Batal</button>
+          <button type="button" class="btn btn-primary" id="confirmOkBtn">Ya, lanjutkan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<div id="incidentModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"><div class="modal-card incident-modal"><div class="modal-header"><h3 class="modal-title">AAMS RSUA 4.0 · Laporan Kerusakan</h3><button type="button" class="modal-close-btn" data-close-modal="incidentModal">&times;</button></div><form id="incidentForm" class="modal-body"><div id="incAsset" class="incident-asset"></div><div id="incFields"><h3>01 · Identitas pelapor</h3><p id="incIdentity"></p><div id="incGuest"><label>Nama lengkap<input id="incName" class="form-control" maxlength="120"></label><label>Unit / ruangan<input id="incUnit" class="form-control" maxlength="120"></label><label>Jabatan<input id="incRole" class="form-control" maxlength="80"></label></div><h3>02 · Detail kerusakan</h3><label>Kategori<select id="incCategory" class="form-control" required><option>Gangguan Fungsi</option><option>Kerusakan Fisik</option><option>Alarm / Error</option><option>Aksesoris / Sensor</option><option>Daya / Baterai</option><option>Butuh Kalibrasi</option><option>Kebocoran Gas / Cairan</option><option>Rusak Berat</option><option>Lainnya</option></select></label><label>Kondisi alat<select id="incCondition" class="form-control" required><option>Belum dipastikan</option><option>Gangguan fungsi</option><option>Tidak berfungsi</option><option>Diduga tidak aman</option></select></label><p class="incident-warning">Kondisi kritis atau tidak aman: hubungi NIC langsung dan ikuti SOP pengamanan alat.</p><label>Kronologi<textarea id="incDescription" class="form-control" required maxlength="2000" rows="4"></textarea></label><h3>03 · Tindakan awal</h3><div id="incActions"><label><input type="checkbox" value="Penggunaan dihentikan"> Penggunaan dihentikan</label><label><input type="checkbox" value="Alat pengganti disiapkan"> Alat pengganti disiapkan</label><label><input type="checkbox" value="Label jangan digunakan"> Label jangan digunakan</label><label><input type="checkbox" value="NIC dihubungi"> NIC dihubungi</label></div><h3>04 · Dokumentasi</h3><div class="incident-upload"><label>Tambah foto<input id="incPhoto" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><label>Tambah video<input id="incVideo" type="file" accept="video/mp4,video/webm"></label></div><p class="caption-text">5 foto (5 MB/foto), 1 video (20 MB, 30 detik), total 25 MB. Jangan rekam identitas pasien.</p><div id="incFiles"></div></div><pre id="incPreview" class="hidden incident-summary"></pre><div class="modal-footer"><button type="button" class="btn btn-outline" data-close-modal="incidentModal">Tutup</button><button type="button" id="incBack" class="btn btn-outline hidden">Kembali</button><button type="button" id="incNext" class="btn btn-primary">Preview laporan</button><button type="submit" id="incSend" class="btn btn-primary hidden">Kirim laporan</button></div></form></div></div><div id="incidentDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"><div class="modal-card incident-modal"><div class="modal-header"><h3>Detail laporan</h3><button type="button" class="modal-close-btn" data-close-modal="incidentDetailModal">&times;</button></div><div class="modal-body"><pre id="incDetailText" class="incident-summary"></pre><h3>Dokumentasi</h3><div id="incDetailMedia"></div><h3>Timeline</h3><pre id="incTimeline" class="incident-summary"></pre><button id="incCopy" class="btn btn-outline">Salin laporan</button> <button id="incWa" class="btn btn-primary">Bagikan teks WhatsApp</button></div></div></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js"></script>
+  <script src="config.js?v=400"></script>
+  <script src="supabase-api.js?v=400"></script>
+  <script src="backup.js?v=400"></script>
+  <script src="app.js?v=400"></script>
+  <script src="v3.js?v=400"></script>
+  <script src="incident.js?v=400"></script>
+</body>
+</html>
