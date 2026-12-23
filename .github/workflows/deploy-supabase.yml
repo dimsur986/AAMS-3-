@@ -1,4 +1,3 @@
-
 name: Deploy Supabase Backend V2
 
 on:
@@ -57,7 +56,7 @@ jobs:
         shell: bash
         run: |
           supabase functions deploy aams \
-            --use-api="$SUPABASE_PROJECT_REF" \
+            --project-ref "$SUPABASE_PROJECT_REF" \
             --no-verify-jwt \
             --use-api \
             --yes
