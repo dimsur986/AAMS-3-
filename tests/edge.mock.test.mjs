@@ -30,3 +30,31 @@ test('private upload reservation, validate size and metadata, consume once, auth
 objects.set(prep.files[0].path,{size:100,mimetype:'image/png',content:pngBytes});const r=await call('submitIncidentGuestV312',p);assert.equal(r.ok,true);assert.equal(batches.get(p.batchId).consumed,true);assert.equal((await call('incidentMediaV31',{reportId:r.report.id},'nurse')).ok,false);const detail=await call('incidentMediaV31',{reportId:r.report.id},'admin');assert.equal(detail.attachments.length,1);const dl=await call('incidentMediaV31',{reportId:r.report.id,attachmentId:detail.attachments[0].id},'admin');assert.match(dl.url,/uploads/);});
 test('upload rejected when file bytes do not match the declared mime (magic-byte check)',async()=>{const p=payload(),files=[{name:'fake.png',mime:'image/png',size:100,duration:0}];const prep=await call('prepareUpload',{assetId:p.assetId,purpose:'incident',files});assert.equal(prep.ok,true);p.batchId=prep.batchId;const notPng=new Uint8Array(100);notPng.set([0x00,0x01,0x02,0x03]);objects.set(prep.files[0].path,{size:100,mimetype:'image/png',content:notPng});const r=await call('submitIncidentGuestV312',p);assert.equal(r.ok,false);assert.match(r.error,/tidak sesuai format/);});
 test('login and export admin only, safe headers and no credential hashes',async()=>{assert.equal((await call('login',{username:'admin@example.com',password:'password123'})).ok,true);assert.equal((await call('exportDatabase',{},'nurse')).ok,false);const r=await call('exportDatabase',{},'admin');assert.equal(r.ok,true);assert.equal(r.sheets.Users[0].authId,undefined);assert.equal(r.headers.Users.includes('authEmail'),false);});
+
+test('archive lifecycle API: blocked loan, atomic batch, signed document, restore and backup',async()=>{
+ const testAsset={...asset,id:'arc1',assetCode:'ARC001'};
+ rows.Assets.push(testAsset,{...asset,id:'arc2',assetCode:'ARC002'});
+ rows.Loans=[{id:'loan1',assetCode:'ARC002',status:'Dipinjam'}];version++;
+ let r=await call('deleteAsset',{ids:['arc1','arc2'],reason:'Nonoperasional'},'admin');assert.equal(r.ok,false);assert.match(r.error,/dipinjam/);assert.equal(rows.Assets.find(a=>a.id==='arc1').status,'Berfungsi');
+ assert.equal((await call('deleteAsset',{id:'arc1',reason:'Uji'},'nurse')).ok,false);
+ r=await call('deleteAsset',{id:'arc1',reason:'Nonoperasional',archivedBy:'Palsu'},'admin');assert.equal(r.ok,true);assert.equal(rows.Assets.find(a=>a.id==='arc1').archivedBy,'Admin');
+ assert.equal((await call('getPublicAsset',{assetId:'arc1'})).ok,false);
+ const fs=[{name:'bukti.pdf',mime:'application/pdf',size:80,duration:0}];
+ assert.equal((await call('prepareUpload',{assetId:'arc1',purpose:'document',files:fs},'nurse')).ok,false);
+ const prep=await call('prepareUpload',{assetId:'arc1',purpose:'document',files:fs},'admin');assert.equal(prep.ok,true);
+ const pdfBytes=new Uint8Array(80);pdfBytes.set(new TextEncoder().encode('%PDF-1.7'));objects.set(prep.files[0].path,{size:80,mimetype:'application/pdf',content:pdfBytes});
+ assert.equal((await call('uploadDocument',{assetId:'arc1',type:'Manual',batchId:prep.batchId},'admin')).ok,false);assert.equal(batches.get(prep.batchId).consumed,false);
+ r=await call('uploadDocument',{assetId:'arc1',type:'Dokumen Penghapusan Aset',batchId:prep.batchId},'admin');assert.equal(r.ok,true);assert.equal(batches.get(prep.batchId).consumed,true);
+ assert.equal((await call('downloadDocument',{id:r.document.id},'nurse')).ok,false);assert.match((await call('downloadDocument',{id:r.document.id},'admin')).url,/uploads/);
+ const backup=await call('exportDatabase',{},'admin');assert.equal(Object.keys(backup.sheets).length,19);assert.equal(backup.headers.Assets[19],'updatedAt');assert.equal(backup.sheets.Assets.find(a=>a.id==='arc1').archiveReason,'Nonoperasional');
+ assert.equal((await call('restoreAsset',{id:'arc1',reason:'Pemulihan',status:'Berfungsi'},'nurse')).ok,false);
+ assert.equal((await call('restoreAsset',{id:'arc1',reason:'Pemulihan',status:'Berfungsi'},'admin')).ok,true);assert.equal(rows.Assets.find(a=>a.id==='arc1').status,'Perlu Verifikasi');
+ assert.equal(rows.Documents.find(d=>d.id===r.document.id).assetId,'arc1');
+});
+test('workbook backup lama (20 kolom Assets) masih dapat dimigrasikan pada database kosong',async()=>{
+ const prev=rows;try{
+  rows={Users:[admin]};version++;
+  const r=await call('importLegacyWorkbook',{sheets:{Assets:[{...asset,status:'Diarsipkan'}]}},'admin');assert.equal(r.ok,true);
+  assert.equal(rows.Assets[0].archiveReason,'');assert.equal(rows.Assets[0].status,'Diarsipkan');assert.equal(rows.Assets[0].archivedAt,'');
+ }finally{rows=prev;version++;}
+});

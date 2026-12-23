@@ -15,3 +15,52 @@ test('peminjaman dan pengembalian mengubah status tanpa menyatakan kesiapan otom
 test('impor aset batch upsert berdasarkan kode, duplikat ditolak',()=>{const e=createEngine(base(),admin);const r=e.run('importAssetsBatch',{records:[{assetCode:'A001',assetName:'Revisi'},{assetCode:'A003',assetName:'Baru'}]});assert.equal(r.inserted,1);assert.equal(r.updated,1);assert.equal(e.rows.Assets[0].id,'a1');assert.throws(()=>e.run('importAssetsBatch',{records:[{assetCode:'A004',assetName:'Satu'},{assetCode:'A004',assetName:'Dua'}]}),/duplikat/);});
 test('pengaturan tersimpan sebagai key/value',()=>{const e=createEngine(base(),admin);assert.equal(e.run('saveSettings',{hospitalName:'Baru'}).ok,true);assert.equal(e.rows.Settings.find(x=>x.key==='hospitalName').value,'Baru');assert.equal(Object.keys(HEADERS).length,19);});
 test('pengajuan, persetujuan, dan pencegahan approval ganda',()=>{const e=createEngine(base(),nurse);assert.equal(e.run('requestTransaction',{kind:'saveLoan',assetCode:'A001',toLocation:'OK 2',borrower:'Petugas'}).ok,true);const p=createEngine(e.rows,pjr),id=e.rows.ApprovalLogs[0].id;assert.equal(p.run('approveTransaction',{id}).ok,true);assert.throws(()=>p.run('approveTransaction',{id}),/sudah diproses/);});
+
+test('arsip dan pulihkan dengan alasan, identitas server, audit, dan ID yang tetap',()=>{
+ const b=base();b.Documents=[{id:'doc',assetId:'a1',type:'Dokumen Penghapusan Aset',fileId:'uploads/x/file.pdf'}];
+ const e=createEngine(b,pjr);
+ assert.throws(()=>e.run('deleteAsset',{id:'a1'}),/Alasan/);
+ const r=e.run('deleteAsset',{id:'a1',reason:'Penghentian operasional',archivedBy:'Palsu',archivedAt:'1900-01-01'});assert.equal(r.count,1);
+ let a=e.rows.Assets[0];assert.equal(a.id,'a1');assert.equal(a.status,'Diarsipkan');assert.equal(a.archiveReason,'Penghentian operasional');assert.equal(a.archivedBy,pjr.name);assert.equal(a.archivedById,pjr.id);assert.ok(Date.parse(a.archivedAt)>Date.parse('2020-01-01'));assert.equal(a.archivePreviousStatus,'Berfungsi');assert.equal(e.rows.Documents.length,1);
+ assert.equal(e.run('getPublicAsset',{assetId:'a1'}).ok,false);
+ assert.throws(()=>e.run('saveAsset',{...asset}),/Pulihkan/);assert.throws(()=>e.run('saveMaintenance',{assetCode:'A001',status:'In Progress'}),/diarsipkan/);
+ assert.throws(()=>e.run('submitAssetReport',{assetId:'a1',description:'Uji',categoryIssue:'Alarm'}),/tidak lengkap/);
+ assert.equal(e.run('restoreAsset',{id:'a1',reason:'Pengarsipan keliru',status:'Berfungsi'}).status,'Perlu Verifikasi');
+ a=e.rows.Assets[0];assert.equal(a.status,'Perlu Verifikasi');assert.equal(a.archivedBy,pjr.name);assert.equal(a.restoreReason,'Pengarsipan keliru');assert.equal(a.restoredById,pjr.id);
+ assert.ok(e.rows.AuditLogs.some(x=>x.action==='ARCHIVE_ASSET'));assert.ok(e.rows.AuditLogs.some(x=>x.action==='RESTORE_ASSET'));
+ assert.equal(e.run('getPublicAsset',{assetId:'a1'}).ok,true);
+});
+test('arsip massal atomik dan mencegah proses aktif',()=>{
+ for(const fixture of [
+  {Loans:[{assetCode:'A002',status:'Dipinjam'}]},
+  {AssetReports:[{assetId:'a2',status:'Baru'}]},
+  {Maintenance:[{assetCode:'A002',status:'Pending'}]},
+  {StockOpnames:[{id:'st',status:'Aktif'}],StockOpnameDetails:[{sessionId:'st',assetId:'a2'}]},
+  {ApprovalLogs:[{id:'r',action:'REQUEST_saveLoan',target:'A002'}]}
+ ]){
+  const e=createEngine({...base(),...fixture},admin);
+  assert.throws(()=>e.run('deleteAsset',{ids:['a1','a2'],reason:'Uji massal'}));
+  assert.equal(e.changes().length,0);assert.equal(e.rows.Assets[0].status,'Berfungsi');
+ }
+ const e=createEngine(base(),admin);
+ assert.throws(()=>e.run('deleteAsset',{ids:['a1','a1'],reason:'Uji'}),/duplikat/);
+ assert.equal(e.run('deleteAsset',{ids:['a1','a2'],reason:'Alih inventaris'}).count,2);assert.equal(e.rows.Assets.filter(a=>a.status==='Diarsipkan').length,2);
+});
+test('otorisasi arsip/pemulihan dan blok bypass status melalui edit/impor',()=>{
+ for(const role of [nurse,nic]){
+  const e=createEngine(base(),role);assert.equal(e.run('deleteAsset',{id:'a1',reason:'Uji'}).ok,false);assert.equal(e.run('restoreAsset',{id:'a1',reason:'Uji'}).ok,false);
+ }
+ const e=createEngine(base(),admin);
+ assert.throws(()=>e.run('saveAsset',{...asset,status:'Diarsipkan'}),/menu Arsip/);
+ assert.throws(()=>e.run('importAssetsBatch',{records:[{...asset,status:'Diarsipkan'}]}),/menu Arsip/);
+ e.run('deleteAsset',{id:'a1',reason:'Uji'});
+ assert.throws(()=>e.run('importAssetsBatch',{records:[{...asset,status:'Berfungsi'}]}),/Pulihkan/);
+ assert.throws(()=>e.run('restoreAsset',{id:'a2',reason:'Uji'}),/tidak berada/);
+ assert.equal(Object.keys(HEADERS).length,19);assert.equal(HEADERS.Assets[19],'updatedAt');assert.ok(HEADERS.Assets.includes('archiveReason'));
+});
+test('arsip lama, metadata dan dokumen arsip tetap dapat dipulihkan tanpa tanggal rekaan',()=>{
+ const b=base();b.Assets[0]={...b.Assets[0],status:'Diarsipkan'};b.Documents=[{id:'d1',assetId:'a1',type:'Dokumen Penghapusan Aset'}];
+ const e=createEngine(b,admin);assert.equal(e.rows.Assets[0].archivedAt,undefined);
+ assert.equal(createEngine(b,nurse).run('getAllData').data.documents.length,0);
+ assert.equal(e.run('restoreAsset',{id:'a1',reason:'Verifikasi ulang'}).ok,true);assert.equal(e.rows.Assets[0].archivedAt,'');assert.equal(e.rows.Assets[0].status,'Perlu Verifikasi');
+});
