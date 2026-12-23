@@ -64,3 +64,51 @@ test('arsip lama, metadata dan dokumen arsip tetap dapat dipulihkan tanpa tangga
  assert.equal(createEngine(b,nurse).run('getAllData').data.documents.length,0);
  assert.equal(e.run('restoreAsset',{id:'a1',reason:'Verifikasi ulang'}).ok,true);assert.equal(e.rows.Assets[0].archivedAt,'');assert.equal(e.rows.Assets[0].status,'Perlu Verifikasi');
 });
+
+test('purge: authenticated Super Administrator only, nondelegable, archive and double confirmation required',()=>{
+ const b=base();b.RolePermissions=[{id:'x',role:'PJR',action:'purgeAsset',allowed:'true'}];
+ const payload={id:'a1',reason:'Data uji',confirmationCode:'A001',confirmPermanent:true};
+ const e=createEngine(b,admin);
+ assert.equal(e.run('getAllData').data.archiveLifecycleVersion,43);
+ assert.equal(e.run('incidentHealthV312').version,'4.3.0');
+ assert.throws(()=>e.run('purgeAsset',payload),/Arsipkan/);
+ e.run('deleteAsset',{id:'a1',reason:'Data uji'});
+ for(const s of [pjr,nic,nurse,null]){
+  const n=createEngine(e.rows,s);assert.equal(n.run('purgeAsset',payload).ok,false);
+  assert.equal(n.changes().length,0);
+ }
+ assert.throws(()=>e.run('savePermission',{role:'PJR',action:'purgeAsset',allowed:true}),/tidak dapat diubah/);
+ for(const patch of [{confirmationCode:'a001'},{confirmPermanent:'true'},{reason:'  '},{ids:['a1','a2']},{id:'a2'},{id:'not-found'}]){
+  assert.throws(()=>e.run('purgeAsset',{...payload,...patch}));
+  assert.equal(e.rows.Assets.length,2);
+ }
+ assert.equal(e.run('purgeAsset',payload).deletedId,'a1');
+ assert.deepEqual(e.rows.Assets.map(x=>x.id),['a2']);
+ assert.ok(e.rows.AuditLogs.some(x=>x.action==='ARCHIVE_ASSET'));
+ assert.ok(e.rows.AuditLogs.some(x=>x.action==='PURGE_ASSET'&&x.actor.includes(admin.id)&&x.detail.includes('Data uji')));
+ assert.deepEqual(e.changes().find(x=>x.kind==='Assets'&&x.key==='a1'),{kind:'Assets',key:'a1',body:null});
+ assert.equal(e.run('getPublicAsset',{assetId:'a1'}).ok,false);
+ assert.throws(()=>e.run('restoreAsset',{id:'a1',reason:'Uji'}),/tidak ditemukan/);
+});
+test('purge blocks every reference, even closed transactions, or master attachment',()=>{
+ const refs=[
+  {Maintenance:[{id:'m',assetCode:' a001 ',status:'Selesai'}]},
+  {Mutations:[{id:'m',assetCode:'A001',status:'Selesai'}]},
+  {Loans:[{id:'l',assetCode:'A001',status:'Dikembalikan'}]},
+  {AssetReports:[{id:'r',assetId:'a1',status:'Selesai'}]},
+  {StockOpnameDetails:[{id:'d',assetId:'a1',result:'Sesuai'}]},
+  {Documents:[{id:'d',assetId:'a1',fileId:'file'}]},
+  {ApprovalLogs:[{id:'r',action:'REQUEST_saveLoan',target:'A001'},{id:'x',action:'REJECTED',target:'r'}]}
+ ];
+ const payload={id:'a1',reason:'Uji',confirmationCode:'A001',confirmPermanent:true};
+ for(const ref of refs){
+  const b={...base(),...ref};b.Assets[0]={...asset,status:'Diarsipkan'};
+  const e=createEngine(b,admin);
+  assert.throws(()=>e.run('purgeAsset',payload),/Pertahankan aset dalam arsip/);
+  assert.deepEqual(e.changes(),[]);
+ }
+ for(const property of ['photoUrl','docName']){
+  const b=base();b.Assets[0]={...asset,status:'Diarsipkan',[property]:'file'};
+  const e=createEngine(b,admin);assert.throws(()=>e.run('purgeAsset',payload),/foto\/dokumen/);assert.deepEqual(e.changes(),[]);
+ }
+});

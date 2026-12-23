@@ -39,7 +39,7 @@ const actionKinds:Record<string,string[]>={
  submitPublicAssetReport:['Assets'],submitIncidentGuestV312:['Assets','AssetReports'],
  submitIncidentV31:['Assets','AssetReports'],prepareUpload:['Assets'],
  saveAsset:['Assets','Maintenance','Mutations','Loans','AssetReports'],
- deleteAsset:['Assets','Loans','AssetReports','Maintenance','StockOpnames','StockOpnameDetails','ApprovalLogs'],restoreAsset:['Assets','Loans'],saveMaintenance:['Assets','Maintenance'],updateMaintenanceStatus:['Assets','Maintenance'],
+ deleteAsset:['Assets','Loans','AssetReports','Maintenance','StockOpnames','StockOpnameDetails','ApprovalLogs'],restoreAsset:['Assets','Loans'],purgeAsset:['Assets','Maintenance','Mutations','Loans','AssetReports','StockOpnameDetails','Documents','ApprovalLogs'],saveMaintenance:['Assets','Maintenance'],updateMaintenanceStatus:['Assets','Maintenance'],
  submitAssetReport:['Assets'],verifyAssetReport:['Assets','AssetReports','Maintenance','Mutations'],rejectAssetReport:['AssetReports'],
  resolveAssetReport:['AssetReports','Maintenance'],saveMutation:['Assets','Mutations'],saveLoan:['Assets','Loans','Maintenance','AssetReports'],returnLoan:['Assets','Loans'],
  importAssetsBatch:['Assets'],saveSettings:['Settings'],savePermission:['RolePermissions'],delegateRole:['Users','Settings'],endDelegation:['RoleDelegations'],
@@ -193,7 +193,7 @@ Deno.serve(async(req)=>{
   const raw=await req.text();if(raw.length>12000000)fail('Payload terlalu besar.');const body=JSON.parse(raw),action=trim(body.action,64),d=body.data||{};
   const token=String(body.token||'');if(token.length>9000)fail('Token tidak valid.');
   const ip=(await hash(clientIp(req.headers.get('x-forwarded-for')))).slice(0,32);
-  if(action==='incidentHealthV312')return reply({ok:true,version:'4.0.0',guestReporting:true});
+  if(action==='incidentHealthV312')return reply({ok:true,version:'4.3.0',guestReporting:true,archiveLifecycleVersion:43});
   if(action==='login'){
    const username=trim(d.username,150).toLowerCase(),pwd=String(d.password||'');if(!username||!pwd||pwd.length>128)return reply(errors('Username/email dan password diperlukan.'));
    await limit('login-ip:'+ip,30,900);await limit('login-user:'+await hash(username),8,900);

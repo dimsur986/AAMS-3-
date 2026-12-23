@@ -100,13 +100,13 @@ function appendAudit(actor, moduleName, actionName, detail, status) {
   }
 }
 
-const V3_ACTIONS=['getAllData','saveAsset','deleteAsset','restoreAsset','saveMaintenance','updateMaintenanceStatus','submitAssetReport','verifyAssetReport','rejectAssetReport','resolveAssetReport','saveMutation','saveLoan','returnLoan','importAssetsBatch','saveUser','updateUser','saveSettings','savePermission','delegateRole','endDelegation','startStock','checkStock','closeStock','uploadDocument','verifyDocument','markNotification','requestTransaction','approveTransaction','changePassword','backupDatabase'];
+const V3_ACTIONS=['getAllData','saveAsset','deleteAsset','restoreAsset','purgeAsset','saveMaintenance','updateMaintenanceStatus','submitAssetReport','verifyAssetReport','rejectAssetReport','resolveAssetReport','saveMutation','saveLoan','returnLoan','importAssetsBatch','saveUser','updateUser','saveSettings','savePermission','delegateRole','endDelegation','startStock','checkStock','closeStock','uploadDocument','verifyDocument','markNotification','requestTransaction','approveTransaction','changePassword','backupDatabase'];
 const V3_BASE={
  PERAWAT:['getAllData','submitAssetReport','checkStock','markNotification','requestTransaction','changePassword'],
  NIC:['getAllData','submitAssetReport','verifyAssetReport','rejectAssetReport','resolveAssetReport','saveMaintenance','updateMaintenanceStatus','saveLoan','returnLoan','uploadDocument','checkStock','startStock','markNotification','requestTransaction','approveTransaction','changePassword'],
  PJR:['getAllData','saveAsset','deleteAsset','restoreAsset','saveMaintenance','updateMaintenanceStatus','submitAssetReport','verifyAssetReport','rejectAssetReport','resolveAssetReport','saveMutation','saveLoan','returnLoan','delegateRole','endDelegation','startStock','checkStock','closeStock','uploadDocument','verifyDocument','markNotification','requestTransaction','approveTransaction','changePassword']
 };
-const V3_ADMIN_ONLY=['importAssetsBatch','saveUser','updateUser','saveSettings','savePermission','backupDatabase'];
+const V3_ADMIN_ONLY=['purgeAsset','importAssetsBatch','saveUser','updateUser','saveSettings','savePermission','backupDatabase'];
 const V3_DELEGABLE=['saveAsset','saveMutation','closeStock','verifyDocument','resolveAssetReport'];
 function canonicalRole(r){return ({'Perawat Anestesi':'PERAWAT','Admin Instalasi Anestesi':'PJR','Teknisi Medis / Kalibrasi':'LEGACY_DISABLED'})[r]||String(r||'');}
 
@@ -198,7 +198,7 @@ function extendedAction(action,data,s){
 function validNextDate(value,after){const x=formatCellDate(value);if(!/^\d{4}-\d{2}-\d{2}$/.test(x)||isNaN(Date.parse(x))||x<=String(after||''))return '';return x;}
 
 function handleApiAction(action, data, token) {
-  if (action === 'incidentHealthV312') return {ok:true,version:'4.0.0',guestReporting:true};
+  if (action === 'incidentHealthV312') return {ok:true,version:'4.3.0',guestReporting:true,archiveLifecycleVersion:43};
   
   // 3. ENDPOINT PUBLIK (Tanpa Login — hanya informasi dasar terbatas)
   if (action === 'getPublicAsset') {
@@ -359,6 +359,7 @@ function handleApiAction(action, data, token) {
       ok: true,
       user: session,
       data: {
+        archiveLifecycleVersion: 43,
         assets: sheetToObjects(SHEETS.ASSETS),
         maintenance: sheetToObjects(SHEETS.MAINTENANCE).map(m=>role==='PERAWAT'?{...m,notes:''}:m),
         mutations: sheetToObjects(SHEETS.MUTATIONS),
@@ -492,6 +493,33 @@ function handleApiAction(action, data, token) {
       appendAudit(actorName,'Arsip Aset',restoring?'RESTORE_ASSET':'ARCHIVE_ASSET',a.assetCode+' ('+a.id+') | '+(restoring?'Pulihkan ke Perlu Verifikasi':'Arsip dari '+a.status)+' | Alasan: '+reason,'Sukses');
     }
     return {ok:true,count:matches.length,status:restoring?'Perlu Verifikasi':'Diarsipkan'};
+  }
+
+  // 7b. Permanent removal of an unreferenced archived asset only (no cascade).
+  if (action === 'purgeAsset') {
+    if (!isAdmin) return {ok:false,error:'Khusus Super Administrator.'};
+    const id=typeof data.id==='string'?data.id.trim():'';
+    if(!id||id.length>300||data.ids!==undefined)throw new Error('Pilih tepat satu aset untuk dihapus permanen.');
+    const a=sheetToObjects(SHEETS.ASSETS).find(x=>String(x.id)===id);
+    if(!a)throw new Error('Aset tidak ditemukan. Muat ulang daftar.');
+    if(a.status!=='Diarsipkan')throw new Error('Arsipkan aset terlebih dahulu sebelum penghapusan permanen.');
+    const reason=typeof data.reason==='string'?data.reason.trim():'';
+    if(!reason||reason.length>1000)throw new Error('Alasan penghapusan wajib diisi, maksimal 1000 karakter.');
+    const code=String(a.assetCode??'').trim();
+    if(!code||data.confirmPermanent!==true||typeof data.confirmationCode!=='string'||data.confirmationCode.trim()!==code)throw new Error('Ketik kode aset dengan tepat dan setujui konfirmasi hapus permanen.');
+    const equal=(x,y)=>String(x??'').trim().toLowerCase()!==''&&String(x??'').trim().toLowerCase()===String(y??'').trim().toLowerCase();
+    const same=r=>equal(r.assetId,a.id)||equal(r.assetCode,code);
+    const refs=[
+      ['Maintenance','kalibrasi/pemeliharaan'],['Mutations','mutasi'],['Loans','peminjaman'],
+      ['AssetReports','laporan aset'],['StockOpnameDetails','stock opname'],['Documents','dokumen']
+    ].filter(([kind])=>sheetToObjects(kind).some(same)).map(([,label])=>label);
+    if(sheetToObjects('ApprovalLogs').some(r=>String(r.action||'').startsWith('REQUEST_')&&(equal(r.target,code)||equal(r.target,a.id))))refs.push('pengajuan transaksi');
+    if(String(a.photoUrl??'').trim()||String(a.docName??'').trim())refs.push('foto/dokumen pada master aset');
+    if(refs.length)throw new Error('Tidak dapat dihapus permanen karena terkait: '+refs.join(', ')+'. Pertahankan aset dalam arsip untuk menjaga riwayat.');
+    // Preserve all existing logs and append a deletion audit in the same atomic commit.
+    deleteRowById(SHEETS.ASSETS,id);
+    appendAudit(actorName+' ('+session.id+')','Arsip Aset','PURGE_ASSET',code+' — '+String(a.assetName||'')+' ('+id+') | Alasan hapus: '+reason+' | Alasan arsip: '+String(a.archiveReason||'Belum tercatat'),'Sukses');
+    return {ok:true,deletedId:id};
   }
 
   // 8. SAVE MAINTENANCE / KALIBRASI

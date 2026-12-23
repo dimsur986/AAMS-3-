@@ -58,3 +58,23 @@ test('workbook backup lama (20 kolom Assets) masih dapat dimigrasikan pada datab
   assert.equal(rows.Assets[0].archiveReason,'');assert.equal(rows.Assets[0].status,'Diarsipkan');assert.equal(rows.Assets[0].archivedAt,'');
  }finally{rows=prev;version++;}
 });
+test('purge endpoint reads all dependencies, commits only asset deletion plus audit, and maintains backup layout',async()=>{
+ const target={...asset,id:'purge-1',assetCode:'PURGE001',status:'Diarsipkan',archiveReason:'Input ganda'};
+ const blocked={...asset,id:'purge-2',assetCode:'PURGE002',status:'Diarsipkan'};
+ rows.Assets.push(target,blocked);
+ (rows.Mutations??=[]).push({id:'historical-mutation',assetCode:'PURGE002',status:'Selesai'});version++;
+ const confirm={id:target.id,reason:'Data fiktif',confirmationCode:target.assetCode,confirmPermanent:true};
+ assert.equal((await call('getAllData',{},'admin')).data.archiveLifecycleVersion,43);
+ assert.equal((await call('incidentHealthV312')).version,'4.3.0');
+ assert.equal((await call('purgeAsset',confirm,'nurse')).ok,false);
+ assert.equal((await call('purgeAsset',confirm)).unauthorized,true);
+ const denied=await call('purgeAsset',{...confirm,id:blocked.id,confirmationCode:blocked.assetCode},'admin');
+ assert.equal(denied.ok,false);assert.match(denied.error,/mutasi/);
+ assert.equal((await call('purgeAsset',confirm,'admin')).ok,true);
+ assert.equal(rows.Assets.some(a=>a.id===target.id),false);
+ assert.equal(rows.Assets.some(a=>a.id===blocked.id),true);
+ assert.ok(rows.Mutations.some(x=>x.id==='historical-mutation'));
+ const backup=await call('exportDatabase',{},'admin');assert.equal(Object.keys(backup.sheets).length,19);
+ assert.equal(backup.headers.Assets[19],'updatedAt');assert.ok(backup.sheets.AuditLogs.some(a=>a.action==='PURGE_ASSET'));
+ assert.equal(backup.sheets.Assets.some(a=>a.id===target.id),false);
+});

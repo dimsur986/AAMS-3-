@@ -1488,3 +1488,11 @@ textarea.form-control { resize: vertical; }
 .archive-empty{text-align:center;padding:32px 16px;border:1px dashed var(--border);border-radius:12px}
 .archive-modal{max-width:600px}.archive-preview{padding-left:22px;margin:12px 0;max-height:160px;overflow:auto}
 @media(max-width:640px){.archive-filters,.archive-item-info{grid-template-columns:1fr 1fr}.archive-item-info>div:first-child{grid-column:1/-1}.archive-item{padding:12px;gap:10px}.archive-resultbar{align-items:flex-start;flex-direction:column}.archive-metrics{width:100%}.archive-metrics>div{flex:1}.archive-item-head h3{font-size:14px}.archive-filters{grid-template-columns:1fr}}
+
+/* V4.3: distinguish irreversible deletion from routine archive. */
+.archive-purge-warning{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-border);border-radius:9px;padding:12px;line-height:1.45}
+.archive-purge-warning p{margin:6px 0 0}
+.archive-purge-confirm{display:flex;align-items:flex-start;gap:9px;margin:8px 0 14px;line-height:1.45}
+.archive-purge-confirm input{flex-shrink:0;width:18px;height:18px;accent-color:var(--danger);margin-top:2px}
+.archive-purge-submit.btn-danger{color:#fff;background:#a82121;border-color:#a82121}
+.archive-purge-submit.btn-danger:hover:not([disabled]){color:#fff;background:#851919;border-color:#851919}
