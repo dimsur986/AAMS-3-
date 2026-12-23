@@ -17,16 +17,45 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+
+      - name: Validate configuration
+        shell: bash
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN is missing"
+            exit 1
+          fi
+
+          if [[ ! "$SUPABASE_PROJECT_REF" =~ ^[a-z0-9]{20}$ ]]; then
+            echo "::error::Invalid SUPABASE_PROJECT_REF"
+            exit 1
+          fi
+
+          if [ ! -f supabase/functions/aams/index.ts ]; then
+            echo "::error::index.ts not found"
+            exit 1
+          fi
+
+          if [ ! -f supabase/functions/aams/engine.mjs ]; then
+            echo "::error::engine.mjs not found"
+            exit 1
+          fi
+
+          echo "Configuration validation passed"
 
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
           version: latest
 
+      - name: Check Supabase CLI
+        run: supabase --version
+
       - name: Deploy AAMS Edge Function
         run: |
           supabase functions deploy aams \
             --project-ref "$SUPABASE_PROJECT_REF" \
             --no-verify-jwt \
-            --use-api
+            --use-api \
+            --debug
