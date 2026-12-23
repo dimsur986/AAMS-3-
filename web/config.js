@@ -5,7 +5,7 @@
 // atau memilih TIDAK memakai GitHub Actions. Isi Project URL + publishable/anon key
 // (publik) saja. JANGAN PERNAH masukkan service_role key di sini maupun di mana pun
 // pada folder web/.
-window.AAMS_CONFIG={
- SUPABASE_URL:'https://GANTI_PROJECT_REF.supabase.co',
- SUPABASE_KEY:'GANTI_PUBLISHABLE_KEY'
+window.AAMS_CONFIG = {
+  "SUPABASE_URL": "https://PROJECT_REF.supabase.co",
+  "SUPABASE_KEY": "API_KEY_PUBLIK_ANDA"
 };
