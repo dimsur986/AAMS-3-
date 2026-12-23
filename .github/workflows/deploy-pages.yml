@@ -1,61 +1,65 @@
 
-name: Deploy Supabase Backend
+name: Deploy frontend ke GitHub Pages
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
-  deploy:
+  test:
+    name: Jalankan tes logika & API mock
     runs-on: ubuntu-latest
-
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Validate configuration
-        shell: bash
-        run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::error::SUPABASE_ACCESS_TOKEN is missing"
-            exit 1
-          fi
-
-          if [[ ! "$SUPABASE_PROJECT_REF" =~ ^[a-z0-9]{20}$ ]]; then
-            echo "::error::Invalid SUPABASE_PROJECT_REF"
-            exit 1
-          fi
-
-          if [ ! -f supabase/functions/aams/index.ts ]; then
-            echo "::error::index.ts not found"
-            exit 1
-          fi
-
-          if [ ! -f supabase/functions/aams/engine.mjs ]; then
-            echo "::error::engine.mjs not found"
-            exit 1
-          fi
-
-          echo "Configuration validation passed"
-
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          version: latest
+          node-version: 22
+      - name: node --test (engine + edge mock)
+        run: node --test tests/engine.test.mjs tests/edge.mock.test.mjs
 
-      - name: Check Supabase CLI
-        run: supabase --version
-
-      - name: Deploy AAMS Edge Function
+  deploy:
+    name: Deploy folder web/ sebagai situs Pages
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Tulis web/config.js dari GitHub Secrets (nilai asli TIDAK masuk riwayat git)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          supabase functions deploy aams \
-            --project-ref "$SUPABASE_PROJECT_REF" \
-            --no-verify-jwt \
-            --use-api \
-            --debug
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Secret SUPABASE_URL dan/atau SUPABASE_ANON_KEY belum diisi di Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          cat > web/config.js << EOF
+          // Berkas ini ditulis ulang otomatis oleh deploy-pages.yml saat build.
+          // Versi yang tersimpan di repo hanyalah placeholder, bukan nilai asli.
+          window.AAMS_CONFIG = {
+            SUPABASE_URL: '${SUPABASE_URL}',
+            SUPABASE_KEY: '${SUPABASE_ANON_KEY}'
+          };
+          EOF
+          echo "web/config.js berhasil ditulis ($(wc -c < web/config.js) byte)."
+      - name: Upload isi folder web/ sebagai artifact Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./web
+      - name: Deploy ke GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
