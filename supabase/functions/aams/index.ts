@@ -39,7 +39,7 @@ const actionKinds:Record<string,string[]>={
  submitPublicAssetReport:['Assets'],submitIncidentGuestV312:['Assets','AssetReports'],
  submitIncidentV31:['Assets','AssetReports'],prepareUpload:['Assets'],
  saveAsset:['Assets','Maintenance','Mutations','Loans','AssetReports'],
- deleteAsset:['Assets','Loans'],saveMaintenance:['Assets','Maintenance'],updateMaintenanceStatus:['Assets','Maintenance'],
+ deleteAsset:['Assets','Loans','AssetReports','Maintenance','StockOpnames','StockOpnameDetails','ApprovalLogs'],restoreAsset:['Assets','Loans'],saveMaintenance:['Assets','Maintenance'],updateMaintenanceStatus:['Assets','Maintenance'],
  submitAssetReport:['Assets'],verifyAssetReport:['Assets','AssetReports','Maintenance','Mutations'],rejectAssetReport:['AssetReports'],
  resolveAssetReport:['AssetReports','Maintenance'],saveMutation:['Assets','Mutations'],saveLoan:['Assets','Loans','Maintenance','AssetReports'],returnLoan:['Assets','Loans'],
  importAssetsBatch:['Assets'],saveSettings:['Settings'],savePermission:['RolePermissions'],delegateRole:['Users','Settings'],endDelegation:['RoleDelegations'],
@@ -83,8 +83,9 @@ async function fileHeader(path:string){
 async function prepare(rows:any,d:any,s:any,ip:string){
  const purpose=d.purpose==='document'?'document':'incident';
  if(purpose==='document'&&!s)fail('Login diperlukan.');
- const asset=(rows.Assets||[]).find((a:any)=>a.id===d.assetId&&a.status!=='Diarsipkan');if(!asset)fail('Aset tidak ditemukan.');
+ const asset=(rows.Assets||[]).find((a:any)=>a.id===d.assetId);if(!asset)fail('Aset tidak ditemukan.');
  const e=createEngine(rows,s);if(s&&!e.permitted(purpose==='document'?'uploadDocument':'submitAssetReport',d))fail('Akses ditolak.');
+ if(asset.status==='Diarsipkan'&&(purpose!=='document'||!s||(!e.permitted('deleteAsset',d)&&!e.permitted('restoreAsset',d))))fail('Aset diarsipkan; hanya petugas arsip dapat mengunggah dokumen pengarsipan.');
  filesValid(d.files,purpose);
  const owner=s?'user:'+s.id:'guest:'+asset.id;
  await limit('upload:'+owner,5,600);await limit('upload-global:'+(!s?'guest':'staff'),60,86400);if(!s)await limit('upload-ip:'+ip,10,3600);
@@ -231,7 +232,8 @@ Deno.serve(async(req)=>{
     const m=list.find((x:any)=>x.id===d.attachmentId);if(!m)fail('Lampiran tidak ditemukan.');return reply({ok:true,name:m.name,mime:m.mime,...await signedRead(m.fileId,m.name)});
    }
    if(action==='downloadDocument'){
-    const doc=(rows.Documents||[]).find((x:any)=>x.id===d.id);if(!doc)fail('Dokumen tidak ditemukan.');return reply({ok:true,...await signedRead(doc.fileId,doc.name)});
+    const doc=(rows.Documents||[]).find((x:any)=>x.id===d.id);if(!doc)fail('Dokumen tidak ditemukan.');
+    if(doc.type==='Dokumen Penghapusan Aset'&&!e.permitted('deleteAsset',d)&&!e.permitted('restoreAsset',d))fail('Akses dokumen arsip ditolak.');return reply({ok:true,...await signedRead(doc.fileId,doc.name)});
    }
    if(action==='exportDatabase'||action==='backupDatabase'){if(!isAdmin(s))fail('Khusus Super Administrator.');return reply({ok:true,sheets:exportRows(rows),headers:Object.fromEntries(Object.entries(HEADERS).map(([k,v])=>[k,k==='Users'?v.filter(h=>!['authId','authEmail','passwordHash'].includes(h)):v]))});}
    if(action==='cleanupUploads'){
@@ -248,9 +250,10 @@ Deno.serve(async(req)=>{
     if(d.batchId&&!batch)batch=await getBatch(d.batchId,s?'user:'+s.id:'guest:'+d.assetId,'incident',d.assetId);
     result=incident(e,d,s,batch);
    }else if(action==='uploadDocument'){
-    if(!e.permitted(action,d))fail('Akses ditolak.');if(!(rows.Assets||[]).some((a:any)=>a.id===d.assetId&&a.status!=='Diarsipkan'))fail('Aset tidak ditemukan.');
+    if(!e.permitted(action,d))fail('Akses ditolak.');const asset=(rows.Assets||[]).find((a:any)=>a.id===d.assetId);if(!asset)fail('Aset tidak ditemukan.');
+    if((asset.status==='Diarsipkan'||d.type==='Dokumen Penghapusan Aset')&&(d.type!=='Dokumen Penghapusan Aset'||(!e.permitted('deleteAsset',d)&&!e.permitted('restoreAsset',d))))fail('Hanya dokumen penghapusan aset oleh petugas arsip yang diizinkan.');
     if(!batch)batch=await getBatch(d.batchId,'user:'+s.id,'document',d.assetId);if(!batch)fail('Dokumen wajib diunggah.');
-    const f=batch.files[0],rec={id:e.generateId('DOC'),assetId:d.assetId,type:trim(d.type,100)||'Lainnya',name:f.name,fileId:f.path,uploadedBy:s.name,uploadedAt:e.nowIso(),status:'Menunggu verifikasi'};e.appendObject('Documents',rec);e.approval(action,rec.id,'Dokumen diunggah');result={ok:true};
+    const f=batch.files[0],rec={id:e.generateId('DOC'),assetId:d.assetId,type:trim(d.type,100)||'Lainnya',name:f.name,fileId:f.path,uploadedBy:s.name,uploadedAt:e.nowIso(),status:'Menunggu verifikasi'};e.appendObject('Documents',rec);e.approval(action,rec.id,'Dokumen diunggah');result={ok:true,document:{id:rec.id}};
    }else if(action==='importLegacyWorkbook')result=importLegacy(e,d,s);
    else {
     if(action==='submitPublicAssetReport'){d.reporterName=trim(d.reporterName,120);d.reporterUnit=trim(d.reporterUnit,120);d.description=trim(d.description,2000);d.location=trim(d.location,120);d.categoryIssue=trim(d.categoryIssue,100);}

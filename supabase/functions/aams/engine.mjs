@@ -16,7 +16,8 @@ export const HEADERS = {
     'id', 'assetCode', 'assetName', 'brandModel', 'serialNumber', 'category',
     'location', 'purchaseDate', 'purchasePrice', 'vendor', 'condition', 'status',
     'lastCalibration', 'nextCalibration', 'calibrationStatus', 'notes',
-    'photoUrl', 'docName', 'createdAt', 'updatedAt'
+    'photoUrl', 'docName', 'createdAt', 'updatedAt',
+    'archiveReason','archivedAt','archivedBy','archivedById','archivePreviousStatus','restoreReason','restoredAt','restoredBy','restoredById'
   ],
   Maintenance: [
     'id', 'assetCode', 'assetName', 'location', 'activityType',
@@ -99,11 +100,11 @@ function appendAudit(actor, moduleName, actionName, detail, status) {
   }
 }
 
-const V3_ACTIONS=['getAllData','saveAsset','deleteAsset','saveMaintenance','updateMaintenanceStatus','submitAssetReport','verifyAssetReport','rejectAssetReport','resolveAssetReport','saveMutation','saveLoan','returnLoan','importAssetsBatch','saveUser','updateUser','saveSettings','savePermission','delegateRole','endDelegation','startStock','checkStock','closeStock','uploadDocument','verifyDocument','markNotification','requestTransaction','approveTransaction','changePassword','backupDatabase'];
+const V3_ACTIONS=['getAllData','saveAsset','deleteAsset','restoreAsset','saveMaintenance','updateMaintenanceStatus','submitAssetReport','verifyAssetReport','rejectAssetReport','resolveAssetReport','saveMutation','saveLoan','returnLoan','importAssetsBatch','saveUser','updateUser','saveSettings','savePermission','delegateRole','endDelegation','startStock','checkStock','closeStock','uploadDocument','verifyDocument','markNotification','requestTransaction','approveTransaction','changePassword','backupDatabase'];
 const V3_BASE={
  PERAWAT:['getAllData','submitAssetReport','checkStock','markNotification','requestTransaction','changePassword'],
  NIC:['getAllData','submitAssetReport','verifyAssetReport','rejectAssetReport','resolveAssetReport','saveMaintenance','updateMaintenanceStatus','saveLoan','returnLoan','uploadDocument','checkStock','startStock','markNotification','requestTransaction','approveTransaction','changePassword'],
- PJR:['getAllData','saveAsset','deleteAsset','saveMaintenance','updateMaintenanceStatus','submitAssetReport','verifyAssetReport','rejectAssetReport','resolveAssetReport','saveMutation','saveLoan','returnLoan','delegateRole','endDelegation','startStock','checkStock','closeStock','uploadDocument','verifyDocument','markNotification','requestTransaction','approveTransaction','changePassword']
+ PJR:['getAllData','saveAsset','deleteAsset','restoreAsset','saveMaintenance','updateMaintenanceStatus','submitAssetReport','verifyAssetReport','rejectAssetReport','resolveAssetReport','saveMutation','saveLoan','returnLoan','delegateRole','endDelegation','startStock','checkStock','closeStock','uploadDocument','verifyDocument','markNotification','requestTransaction','approveTransaction','changePassword']
 };
 const V3_ADMIN_ONLY=['importAssetsBatch','saveUser','updateUser','saveSettings','savePermission','backupDatabase'];
 const V3_DELEGABLE=['saveAsset','saveMutation','closeStock','verifyDocument','resolveAssetReport'];
@@ -173,6 +174,7 @@ function extendedAction(action,data,s){
    const key=String(data.key||'').slice(0,150),rid=s.id+'_'+key,rec={id:rid,userId:s.id,key,readAt:nowIso()};if(!updateRowById('Notifications',rid,rec))appendObject('Notifications',rec);
   }else if(action==='requestTransaction'){
    if(!['saveLoan','saveMutation'].includes(data.kind)||!data.assetCode||!data.toLocation)throw new Error('Pengajuan tidak lengkap.');
+   const requested=sheetToObjects('Assets').find(a=>a.assetCode===data.assetCode);if(!requested||requested.status==='Diarsipkan')throw new Error('Aset tidak tersedia untuk pengajuan.');
    const rec={id:generateId('REQ'),timestamp:nowIso(),actorId:s.id,actor:s.name,action:'REQUEST_'+data.kind,target:data.assetCode,detail:JSON.stringify({toLocation:String(data.toLocation),borrower:String(data.borrower||s.name),notes:String(data.notes||'')})};appendObject('ApprovalLogs',rec);appendAudit(s.name,'Pengajuan',rec.action,rec.id,'Sukses');
   }else if(action==='approveTransaction'){
    const r=sheetToObjects('ApprovalLogs').find(x=>x.id===id&&String(x.action).startsWith('REQUEST_'));
@@ -367,7 +369,7 @@ function handleApiAction(action, data, token) {
         permissions: effectivePermissions(session),
         delegations: sheetToObjects("RoleDelegations").filter(x=>isAdmin||role==="PJR"||x.delegateId===session.id),
         stockOpnames: sheetToObjects("StockOpnames"), stockDetails: sheetToObjects("StockOpnameDetails"),
-        documents: sheetToObjects("Documents"), notifications: sheetToObjects("Notifications").filter(x=>x.userId===session.id),
+        documents: sheetToObjects("Documents").filter(d=>d.type!=='Dokumen Penghapusan Aset'||permitted(session,'deleteAsset',{})||permitted(session,'restoreAsset',{})), notifications: sheetToObjects("Notifications").filter(x=>x.userId===session.id),
         approvalLogs: sheetToObjects("ApprovalLogs").filter(x=>isAdmin||role==="PJR"||role==="NIC"||x.actorId===session.id||["APPROVED","REJECTED"].includes(x.action)).slice(-500).reverse(),
         rolePermissions: isAdmin ? sheetToObjects("RolePermissions") : [],
         settings: Object.fromEntries(Object.entries(getSettingsMap()).filter(([k])=>['hospitalName','departmentName','calibrationAlertDays','defaultLocations'].includes(k))),
@@ -382,7 +384,8 @@ function handleApiAction(action, data, token) {
       const code = String(data.assetCode || '').trim();
       const name = String(data.assetName || '').trim();
       if (!code || !name) throw new Error('Kode aset dan nama aset wajib diisi.');
-      if(!['Berfungsi','Dalam Perbaikan','Butuh Kalibrasi','Dipinjam','Rusak Berat','Perlu Verifikasi','Diarsipkan'].includes(data.status))throw new Error('Status aset tidak valid.');
+      if(data.status==='Diarsipkan')throw new Error('Gunakan menu Arsip Aset untuk pengarsipan.');
+      if(!['Berfungsi','Dalam Perbaikan','Butuh Kalibrasi','Dipinjam','Rusak Berat','Perlu Verifikasi'].includes(data.status))throw new Error('Status aset tidak valid.');
       if(data.purchasePrice!=='' && (!Number.isFinite(Number(data.purchasePrice))||Number(data.purchasePrice)<0))throw new Error('Nilai perolehan tidak valid.');
 
       const assets = sheetToObjects(SHEETS.ASSETS);
@@ -397,6 +400,7 @@ function handleApiAction(action, data, token) {
       if (id) {
         const existing = assets.find((a) => String(a.id) === id);
         if (!existing) throw new Error('Data aset yang akan diubah tidak ditemukan.');
+        if(existing.status==='Diarsipkan')throw new Error('Pulihkan aset melalui menu Arsip Aset sebelum mengedit.');
         if(existing.assetCode!==code&&[SHEETS.MAINTENANCE,SHEETS.MUTATIONS,SHEETS.LOANS,SHEETS.REPORTS].some(n=>sheetToObjects(n).some(x=>x.assetCode===existing.assetCode)))throw new Error('Kode aset dengan histori tidak dapat diubah.');
         const updated = Object.assign({}, existing, {
           assetCode: code,
@@ -451,17 +455,43 @@ function handleApiAction(action, data, token) {
     }
   }
 
-  // 7. DELETE ASSET
-  if (action === 'deleteAsset') {
-    {
-      const id = String(data.id || '').trim();
-      const deleted = sheetToObjects(SHEETS.ASSETS).find(a=>String(a.id)===id);
-      if(deleted && sheetToObjects('Loans').some(l=>l.assetCode===deleted.assetCode&&l.status==='Dipinjam'))throw new Error('Aset dipinjam; tidak dapat diarsipkan.');
-      if (deleted) updateRowById(SHEETS.ASSETS,id,Object.assign({},deleted,{status:"Diarsipkan",updatedAt:nowIso()}));
-      if (!deleted) throw new Error('Aset tidak ditemukan atau sudah dihapus.');
-      appendAudit(actorName, 'Data Aset', 'DELETE_ASSET', 'Menghapus aset ' + (deleted.assetCode || id), 'Sukses');
-      return { ok: true };
+  // 7. ASSET ARCHIVE / RESTORE (atomic, no physical deletion)
+  if (action === 'deleteAsset' || action === 'restoreAsset') {
+    const restoring=action==='restoreAsset';
+    const rawIds=Array.isArray(data.ids)?data.ids:[data.id];
+    if(rawIds.length<1||rawIds.length>100||rawIds.some(id=>typeof id!=='string'||!id.trim()||id.length>300))throw new Error('Pilih 1–100 ID aset yang valid.');
+    const ids=[...new Set(rawIds.map(id=>id.trim()))];
+    if(ids.length!==rawIds.length)throw new Error('Pilihan aset duplikat.');
+    const reason=typeof data.reason==='string'?data.reason.trim():'';
+    if(!reason||reason.length>1000)throw new Error('Alasan wajib diisi, maksimal 1000 karakter.');
+    const assets=sheetToObjects(SHEETS.ASSETS);
+    const matches=ids.map(id=>{
+      const a=assets.find(x=>String(x.id)===id);
+      if(!a)throw new Error('Aset tidak ditemukan: '+id);
+      if(restoring ? a.status!=='Diarsipkan' : a.status==='Diarsipkan')throw new Error(a.assetCode+': '+(restoring?'aset tidak berada dalam arsip.':'aset sudah diarsipkan.'));
+      return a;
+    });
+    const same=(r,a)=>r.assetId===a.id||String(r.assetCode||'').trim().toLowerCase()===String(a.assetCode).trim().toLowerCase();
+    // Validate all selected assets before writing any change.
+    for(const a of matches){
+      if(a.status==='Dipinjam'||sheetToObjects('Loans').some(l=>same(l,a)&&l.status==='Dipinjam'))throw new Error(a.assetCode+': masih dipinjam. Selesaikan pengembalian terlebih dahulu.');
+      if(!restoring){
+        if(sheetToObjects('AssetReports').some(r=>same(r,a)&&['Baru','Diproses'].includes(r.status)))throw new Error(a.assetCode+': masih memiliki laporan terbuka. Selesaikan atau tolak laporan terlebih dahulu.');
+        if(sheetToObjects('Maintenance').some(m=>same(m,a)&&['In Progress','Pending'].includes(m.status)))throw new Error(a.assetCode+': masih ada tindak lanjut teknis aktif/tertunda.');
+        const liveStock=new Set(sheetToObjects('StockOpnames').filter(st=>st.status==='Aktif').map(st=>st.id));
+        if(sheetToObjects('StockOpnameDetails').some(d=>same(d,a)&&liveStock.has(d.sessionId)))throw new Error(a.assetCode+': sedang dalam sesi stock opname aktif.');
+        const approvals=sheetToObjects('ApprovalLogs');
+        if(approvals.some(r=>String(r.action).startsWith('REQUEST_')&&String(r.target).toLowerCase()===String(a.assetCode).toLowerCase()&&!approvals.some(x=>x.target===r.id&&['APPROVED','REJECTED'].includes(x.action))))throw new Error(a.assetCode+': masih memiliki pengajuan transaksi terbuka.');
+      }
     }
+    const ts=nowIso();
+    for(const a of matches){
+      const patch=restoring?{status:'Perlu Verifikasi',restoreReason:reason,restoredAt:ts,restoredBy:actorName,restoredById:session.id}:
+        {status:'Diarsipkan',archiveReason:reason,archivedAt:ts,archivedBy:actorName,archivedById:session.id,archivePreviousStatus:a.status,restoreReason:'',restoredAt:'',restoredBy:'',restoredById:''};
+      updateRowById(SHEETS.ASSETS,a.id,{...a,...patch,updatedAt:ts});
+      appendAudit(actorName,'Arsip Aset',restoring?'RESTORE_ASSET':'ARCHIVE_ASSET',a.assetCode+' ('+a.id+') | '+(restoring?'Pulihkan ke Perlu Verifikasi':'Arsip dari '+a.status)+' | Alasan: '+reason,'Sukses');
+    }
+    return {ok:true,count:matches.length,status:restoring?'Perlu Verifikasi':'Diarsipkan'};
   }
 
   // 8. SAVE MAINTENANCE / KALIBRASI
@@ -471,6 +501,7 @@ function handleApiAction(action, data, token) {
       const assets = sheetToObjects(SHEETS.ASSETS);
       const asset = assets.find((a) => String(a.assetCode || '').trim().toLowerCase() === code.toLowerCase());
       if (!asset) throw new Error('Kode aset tidak ditemukan.');
+      if(asset.status==='Diarsipkan')throw new Error('Aset telah diarsipkan. Pulihkan sebelum membuat kegiatan.');
 
       const ts = nowIso();
       const status = String(data.status || 'Terjadwal');
@@ -523,6 +554,7 @@ function handleApiAction(action, data, token) {
       const list = sheetToObjects(SHEETS.MAINTENANCE);
       const item = list.find((m) => String(m.id) === id);
       if (!item) throw new Error('Data kegiatan tidak ditemukan.');
+      if(sheetToObjects('Assets').some(a=>String(a.assetCode).toLowerCase()===String(item.assetCode).toLowerCase()&&a.status==='Diarsipkan'))throw new Error('Riwayat kegiatan aset arsip hanya dapat dibaca.');
 
       const ts = nowIso();
       const completedDate = status === 'Selesai' ? (item.completedDate || todayIso()) : item.completedDate;
@@ -556,7 +588,7 @@ function handleApiAction(action, data, token) {
   // 9B. SUBMIT LAPORAN KENDALA ASET (QR / DETAIL ASET — KHUSUS PETUGAS LOGIN)
   if (action === 'submitAssetReport') {
     const asset = sheetToObjects('Assets').find(a=>String(a.id)===String(data.assetId)||a.assetCode===data.assetCode);
-    if (!asset || !String(data.description||'').trim() || !String(data.categoryIssue||'').trim()) throw new Error('Data laporan tidak lengkap.');
+    if (!asset || asset.status==='Diarsipkan' || !String(data.description||'').trim() || !String(data.categoryIssue||'').trim()) throw new Error('Data laporan tidak lengkap.');
     const rec={id:generateId('RPT'),reportDate:todayIso(),assetId:asset.id,assetCode:asset.assetCode,assetName:asset.assetName,location:data.location||asset.location,categoryIssue:data.categoryIssue,description:data.description,reporterName:actorName,reporterRole:role,reporterId:session.id,reporterUnit:session.unit,status:'Baru',source:'Internal-Petugas',reportType:data.categoryIssue==='Perpindahan Lokasi'?'Perpindahan Lokasi':'Kerusakan',createdAt:nowIso()};
     appendObject('AssetReports',rec); appendAudit(actorName,'Pelaporan','CREATE_REPORT',rec.id,'Sukses'); return {ok:true,report:rec};
   }
@@ -821,8 +853,10 @@ function handleApiAction(action, data, token) {
         if (!code || !name) return;
         const key = code.toLowerCase(); if(seen.has(key))throw new Error('Kode duplikat dalam impor: '+code);seen.add(key); if(rec.status&&!['Berfungsi','Dalam Perbaikan','Butuh Kalibrasi','Dipinjam','Rusak Berat','Perlu Verifikasi','Diarsipkan'].includes(rec.status))throw new Error('Status aset tidak valid: '+code); if(rec.purchasePrice!==undefined&&rec.purchasePrice!==''&&(!Number.isFinite(Number(rec.purchasePrice))||Number(rec.purchasePrice)<0))throw new Error('Nilai perolehan tidak valid: '+code);
 
+        if(rec.status==='Diarsipkan')throw new Error('Gunakan menu Arsip Aset untuk mengarsipkan: '+code);
         if (byCode[key]) {
           const entry = byCode[key];
+          if(entry.item.status==='Diarsipkan')throw new Error('Aset '+code+' berada dalam arsip. Pulihkan melalui menu Arsip Aset sebelum impor.');
           const merged = Object.assign({}, entry.item, {
             assetCode: code,
             assetName: name,
