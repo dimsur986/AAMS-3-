@@ -32,7 +32,8 @@ function renderV3(){
  let html='<div class="page-header"><h1 class="page-title">'+esc(V3_PAGES[State.route])+'</h1></div>';
  if(State.route==='backup'){
   if(!isAdmin())return;
-  html+=v3Card('Backup data Excel','<p>Unduh seluruh tabel operasional dalam satu workbook. Password dan token tidak disertakan; berkas media disimpan privat terpisah.</p>'+v3Btn('Unduh Excel (.xlsx)','exportDatabase',''));
+  html+='<div class="card v3-card report-export-card"><div class="report-export-heading"><div><h3 class="card-title">Ekspor laporan inventaris</h3><p class="caption-text">Dokumen administrasi siap ditinjau dan dicetak; terpisah dari backup database.</p></div><span class="badge badge-success">Excel .xlsx</span></div><div class="report-export-meta"><div><span>Jenis laporan</span><strong>Inventaris Aset</strong></div><div><span>Periode</span><strong>Semua periode</strong></div><div><span>Cakupan</span><strong>Seluruh aset</strong></div></div><p class="caption-text">Ringkasan status, kondisi, lokasi dan kategori • daftar aset • detail pengadaan dan kalibrasi. Memuat data terbaru dari Supabase, termasuk aset diarsipkan.</p><button type="button" class="btn btn-primary" data-v3="exportInventoryReport" data-id="">Unduh Laporan Excel (.xlsx)</button></div>';
+  html+=v3Card('Backup data Excel','<p>Backup teknis: pertahankan nama worksheet dan kolom asli untuk kebutuhan migrasi. Password dan token tidak disertakan; berkas media disimpan privat terpisah.</p>'+v3Btn('Unduh Excel (.xlsx)','exportDatabase',''));
   html+=v3Card('Migrasi dari Google Sheets','<p>Gunakan workbook asli hasil File → Download → Microsoft Excel. Hanya untuk database baru. ID aset dipertahankan; pengguna lama perlu aktivasi ulang.</p><input id="legacyWorkbook" type="file" accept=".xlsx" class="form-control">'+v3Btn('Validasi & migrasi','importLegacyWorkbook',''));
   html+=v3Card('Pemeliharaan storage','<p>Hapus unggahan gagal yang kedaluwarsa; tidak menghapus lampiran laporan yang sudah terkirim.</p>'+v3Btn('Bersihkan unggahan kedaluwarsa','cleanupUploads',''));
  }else if(State.route==='stock'){
@@ -73,6 +74,7 @@ async function v3Submit(e){e.preventDefault();const form=e.target, btn=form.quer
 }
 async function v3Click(e){const b=e.target.closest('[data-v3]');if(!b)return;let a=b.dataset.v3,id=b.dataset.id,d={id};if(a==='navigate')return setRoute(id);
  if(a==='downloadDocument'){b.disabled=true;try{const r=await api(a,{id});const l=document.createElement('a');l.href=r.url;l.target='_blank';l.rel='noopener noreferrer';l.click();}catch(err){toast(err.message,'error');}finally{b.disabled=false;}return;}
+ if(a==='exportInventoryReport')return exportExcel(b);
  if(a==='exportDatabase')return exportDatabaseV4(b);
  if(a==='importLegacyWorkbook')return importLegacyV4(b);
  if(a==='cleanupUploads'){try{const r=await api(a,{});toast(r.count+' batch kedaluwarsa dibersihkan.','success');}catch(err){toast(err.message,'error');}return;}

@@ -1510,17 +1510,21 @@ function downloadTemplate() {
   XLSX.utils.book_append_sheet(wb, ws, 'Aset');
   XLSX.writeFile(wb, 'Template_Migrasi_AAMS_RSUA.xlsx');
 }
-function exportExcel() {
-  if (typeof XLSX === 'undefined') { toast('Library Excel gagal dimuat.', 'error'); return; }
-  const list = assetsForReport();
-  if (!list.length) { toast('Belum ada data aset untuk diekspor.', 'warning'); return; }
-  const rows = [TEMPLATE_HEADERS].concat(list.map((a) => TEMPLATE_KEYS.map((k) => a[k] === undefined ? '' : a[k])));
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = TEMPLATE_HEADERS.map(() => ({ wch: 22 }));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Aset');
-  XLSX.writeFile(wb, 'Inventaris_Aset_AAMS_RSUA_' + todayStr() + '.xlsx');
-  toast('Export Excel selesai.', 'success');
+async function exportExcel(eventOrButton) {
+  const btn = eventOrButton?.currentTarget || eventOrButton;
+  if (!State.user) { toast('Silakan login kembali.', 'warning'); return; }
+  if (btn) btn.disabled = true;
+  const userId = State.user.id;
+  try {
+    if (!window.AAMSInventoryReport) throw new Error('Modul laporan belum termuat. Muat ulang halaman.');
+    // Request a fresh, authorized snapshot, rather than silently exporting stale UI data.
+    const r = await api('getAllData', {});
+    if (!State.user || State.user.id !== userId || (r.user && r.user.id !== userId)) throw new Error('Sesi berubah. Silakan ulangi ekspor.');
+    if (!Array.isArray(r.data?.assets)) throw new Error('Data aset tidak tersedia dari server.');
+    const count = window.AAMSInventoryReport.download(r.data.assets, r.data.settings || {});
+    toast('Laporan inventaris dibuat: ' + count + ' aset.', 'success');
+  } catch (e) { toast(e.message, 'error'); }
+  finally { if (btn) btn.disabled = false; }
 }
 function printReport(forPdf) {
   if (State.route !== 'migration' && State.route !== 'reports') setRoute('reports');
