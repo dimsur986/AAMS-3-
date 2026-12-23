@@ -1,10 +1,10 @@
 
-name: Deploy frontend ke GitHub Pages
+name: Deploy AAMS Frontend V2
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -17,49 +17,94 @@ concurrency:
 
 jobs:
   test:
-    name: Jalankan tes logika & API mock
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: node --test (engine + edge mock)
+
+      - name: Test AAMS
         run: node --test tests/engine.test.mjs tests/edge.mock.test.mjs
 
   deploy:
-    name: Deploy folder web/ sebagai situs Pages
     needs: test
     runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Setup Pages
+      - uses: actions/checkout@v6
+
+      - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Tulis web/config.js dari GitHub Secrets (nilai asli TIDAK masuk riwayat git)
+
+      - name: Generate Supabase configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "::error::Secret SUPABASE_URL dan/atau SUPABASE_ANON_KEY belum diisi di Settings > Secrets and variables > Actions."
+          python3 - <<'PY'
+          import os
+          import json
+          from pathlib import Path
+
+          url = os.environ.get("SUPABASE_URL", "").strip()
+          key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+
+          if not url.startswith("https://") or "GANTI" in url:
+              raise SystemExit("Invalid SUPABASE_URL")
+
+          if not key or "GANTI" in key:
+              raise SystemExit("Invalid SUPABASE_ANON_KEY")
+
+          if key.startswith("sb_secret_"):
+              raise SystemExit("Secret key is forbidden in frontend")
+
+          if not key.startswith(("sb_publishable_", "eyJ")):
+              raise SystemExit("Unsupported API key format")
+
+          if key.startswith("eyJ"):
+              import base64
+              payload = key.split(".")[1]
+              payload += "=" * (-len(payload) % 4)
+              claims = json.loads(base64.urlsafe_b64decode(payload))
+              if claims.get("role") != "anon":
+                  raise SystemExit("Only anon JWT is allowed")
+
+          config = {
+              "SUPABASE_URL": url,
+              "SUPABASE_KEY": key
+          }
+
+          Path("web/config.js").write_text(
+              "window.AAMS_CONFIG = " +
+              json.dumps(config) + ";\n"
+          )
+
+          print("Supabase configuration generated successfully")
+          PY
+
+      - name: Verify frontend configuration
+        run: |
+          test -s web/index.html
+          test -s web/config.js
+
+          if grep -q "GANTI_" web/config.js; then
+            echo "::error::Placeholder configuration detected"
             exit 1
           fi
-          cat > web/config.js << EOF
-          // Berkas ini ditulis ulang otomatis oleh deploy-pages.yml saat build.
-          // Versi yang tersimpan di repo hanyalah placeholder, bukan nilai asli.
-          window.AAMS_CONFIG = {
-            SUPABASE_URL: '${SUPABASE_URL}',
-            SUPABASE_KEY: '${SUPABASE_ANON_KEY}'
-          };
-          EOF
-          echo "web/config.js berhasil ditulis ($(wc -c < web/config.js) byte)."
-      - name: Upload isi folder web/ sebagai artifact Pages
+
+          echo "Frontend configuration verified"
+
+      - name: Upload frontend
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./web
-      - name: Deploy ke GitHub Pages
+
+      - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
